@@ -364,26 +364,49 @@ namespace eclipse::hacks::Player {
                 }
             }
 
-            float shiftY = isPlatformer ? 8.f : 14.f;
-            if (attemptsLabel) attemptsLabel->setPositionY(attemptsLabel->getPositionY() + shiftY);
-            if (jumpsLabel) jumpsLabel->setPositionY(jumpsLabel->getPositionY() + shiftY);
-            if (timeLabel) timeLabel->setPositionY(timeLabel->getPositionY() + shiftY);
-
             auto winSize = cocos2d::CCDirector::get()->getWinSize();
             float centerX = timeLabel ? timeLabel->getPositionX() : winSize.width / 2.f;
-            float baseY = timeLabel ? timeLabel->getPositionY() : winSize.height / 2.f - 10.f;
-            float labelScale = timeLabel ? timeLabel->getScale() : (attemptsLabel ? attemptsLabel->getScale() : 0.7f);
-            float lineStep = (jumpsLabel && timeLabel)
-                ? std::max(14.f, std::abs(jumpsLabel->getPositionY() - timeLabel->getPositionY()))
-                : 18.f;
+            float origScale = timeLabel ? timeLabel->getScale() : (attemptsLabel ? attemptsLabel->getScale() : 0.75f);
+            float origStep = (jumpsLabel && timeLabel)
+                ? std::max(18.f, std::abs(jumpsLabel->getPositionY() - timeLabel->getPositionY()))
+                : 24.f;
+
+            float origMidY = (attemptsLabel && timeLabel)
+                ? (attemptsLabel->getPositionY() + timeLabel->getPositionY()) * 0.5f
+                : (winSize.height / 2.f + 12.f);
+
+            int totalLines = isPlatformer ? 4 : 5;
+            float targetScale = isPlatformer ? origScale * 0.9f : origScale * 0.8f;
+            float lineStep = isPlatformer ? std::max(18.f, origStep * 0.88f) : std::max(17.f, origStep * 0.78f);
+            float topY = origMidY + lineStep * static_cast<float>(totalLines - 1) * 0.5f;
+
+            int lineIdx = 0;
+            if (attemptsLabel) {
+                attemptsLabel->setScale(targetScale);
+                attemptsLabel->setPosition({centerX, topY - lineStep * lineIdx++});
+            } else {
+                lineIdx++;
+            }
+            if (jumpsLabel) {
+                jumpsLabel->setScale(targetScale);
+                jumpsLabel->setPosition({centerX, topY - lineStep * lineIdx++});
+            } else {
+                lineIdx++;
+            }
+            if (timeLabel) {
+                timeLabel->setScale(targetScale);
+                timeLabel->setPosition({centerX, topY - lineStep * lineIdx++});
+            } else {
+                lineIdx++;
+            }
 
             auto* deathsLabel = cocos2d::CCLabelBMFont::create(
                 fmt::format("Deaths: {}", deaths).c_str(),
                 "goldFont.fnt"
             );
             deathsLabel->setID("noclip-deaths-label"_spr);
-            deathsLabel->setScale(labelScale);
-            deathsLabel->setPosition({centerX, baseY - lineStep});
+            deathsLabel->setScale(targetScale);
+            deathsLabel->setPosition({centerX, topY - lineStep * lineIdx++});
             m_mainLayer->addChild(deathsLabel);
 
             if (!isPlatformer) {
@@ -391,7 +414,6 @@ namespace eclipse::hacks::Player {
                     fmt::format("Noclip: {:.2f}%", accuracy).c_str(),
                     "goldFont.fnt"
                 );
-                noclipLabel->setScale(labelScale);
 
                 auto* noclipBtn = CCMenuItemSpriteExtra::create(
                     noclipLabel,
@@ -399,13 +421,14 @@ namespace eclipse::hacks::Player {
                     menu_selector(NoClipELLHook::onShowNoclipDeaths)
                 );
                 noclipBtn->setID("noclip-accuracy-btn"_spr);
-                noclipBtn->m_baseScale = 1.f;
+                noclipBtn->setScale(targetScale);
+                noclipBtn->m_baseScale = targetScale;
                 noclipBtn->m_scaleMultiplier = 1.15f;
 
                 auto* menu = cocos2d::CCMenu::create();
                 menu->setID("noclip-stats-menu"_spr);
                 menu->setPosition({0.f, 0.f});
-                noclipBtn->setPosition({centerX, baseY - 2.f * lineStep});
+                noclipBtn->setPosition({centerX, topY - lineStep * lineIdx++});
                 menu->addChild(noclipBtn);
                 m_mainLayer->addChild(menu);
             }

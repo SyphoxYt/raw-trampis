@@ -1,6 +1,21 @@
 # RawTrampis Pro — Release History
 
-This changelog records the project’s user-visible changes from v1.0.0 through v4.6.1. The headings use Geode-supported color tags so important fixes and updates are easy to scan.
+This changelog records the project’s user-visible changes from v1.0.0 through v4.6.2. The headings use Geode-supported color tags so important fixes and updates are easy to scan.
+
+## v4.6.2 — Pause Icon Customizer, Pitch Shuffler, & Fixes
+
+**Adds a live in-game Icon Customizer in the pause menu, upgrades the Pitch Shifter with pitch shuffling, separates Frame Extrapolation into its own toggle, and fixes No Pulse and Noclip end-screen scaling.**
+
+### <c-4aa3df>ADDED</c> Pause Menu Icon Customizer & Pitch Shuffler
+- **Pause Menu Icon Customizer:** Adds a RawTrampis logo button in the pause menu that opens a full Icon Customizer (Icons for all 9 gamemodes, Col 1, Col 2, Glow, Trail, Ship Fire, Death Effect, plus Randomize Icons & Colors) with live player updates.
+- **Improved Pitch Shifter & Shuffle Pitches:** Upgraded DSP quality (`FFTSIZE 4096`, `OVERLAP 8`), attached to the master channel group so it persists across song changes, and added `Shuffle Pitches` with configurable interval and min/max pitch range.
+- **Standalone Frame Extrapolation:** Moved Frame Extrapolation out of Physics Bypass into its own dedicated Global option running outside TPS Bypass for accurate sub-tick interpolation.
+
+### <c-40e34a>FIXED</c> Visual & UI fixes
+- **No Pulse:** Fixed pulsing objects shrinking to their smallest size instead of staying at normal size (`1.0`).
+- **Noclip Level Complete Screen:** Fixed label scaling and vertical centering so `Attempts`, `Jumps`, `Time`, `Deaths`, and `Noclip %` no longer overlap.
+
+---
 
 ## v4.6.1 — Bug fixes, Noclip run details, themes, and auto-updater
 

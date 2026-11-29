@@ -1,32 +1,90 @@
 #include <modules/config/config.hpp>
 #include <modules/gui/gui.hpp>
 #include <modules/gui/components/float-toggle.hpp>
+#include <modules/gui/components/toggle.hpp>
 #include <modules/hack/hack.hpp>
 
 #include <Geode/binding/FMODAudioEngine.hpp>
+#include <Geode/modify/FMODAudioEngine.hpp>
+#include <algorithm>
+#include <random>
 
 namespace eclipse::hacks::Global {
-    void setPitch(float pitch) {
-        static FMOD::DSP* pitchShifter = nullptr;
+    namespace {
+        FMOD::DSP* g_pitchShifter = nullptr;
+        FMOD::ChannelGroup* g_attachedGroup = nullptr;
+        float g_currentPitch = 1.f;
+        float g_shuffleTimer = 0.f;
 
-        pitch = config::get<bool>("global.pitchshift.toggle", false) ? pitch : 1.f;
-
-        FMOD::System* system = utils::get<FMODAudioEngine>()->m_system;
-
-        if (pitchShifter) {
-            utils::get<FMODAudioEngine>()->m_backgroundMusicChannel->removeDSP(pitchShifter);
-            pitchShifter->release();
-            pitchShifter = nullptr;
+        void removePitchDSP() {
+            if (g_pitchShifter) {
+                if (g_attachedGroup) {
+                    g_attachedGroup->removeDSP(g_pitchShifter);
+                }
+                g_pitchShifter->release();
+                g_pitchShifter = nullptr;
+                g_attachedGroup = nullptr;
+            }
         }
 
-        if (pitch == 1.f)
-            return;
+        void applyPitch(float pitch) {
+            auto* fmod = FMODAudioEngine::sharedEngine();
+            if (!fmod || !fmod->m_system) return;
 
-        system->createDSPByType(FMOD_DSP_TYPE_PITCHSHIFT, &pitchShifter);
-        //pitchShifter->setParameterFloat(FMOD_DSP_PITCHSHIFT_FFTSIZE, 4096);
-        pitchShifter->setParameterFloat(FMOD_DSP_PITCHSHIFT_FFTSIZE, 0x800); // or 0x457
-        pitchShifter->setParameterFloat(FMOD_DSP_PITCHSHIFT_PITCH, pitch);
-        utils::get<FMODAudioEngine>()->m_backgroundMusicChannel->addDSP(0, pitchShifter);
+            bool enabled = config::get<bool>("global.pitchshift.toggle", false);
+            if (!enabled) {
+                removePitchDSP();
+                g_currentPitch = 1.f;
+                return;
+            }
+
+            pitch = std::clamp(pitch, 0.5f, 2.0f);
+            if (std::abs(pitch - 1.f) < 0.001f && !config::get<bool>("global.pitchshift.shuffle", false)) {
+                removePitchDSP();
+                g_currentPitch = 1.f;
+                return;
+            }
+
+            FMOD::ChannelGroup* masterGroup = nullptr;
+            if (fmod->m_system->getMasterChannelGroup(&masterGroup) != FMOD_OK || !masterGroup)
+                return;
+
+            if (g_pitchShifter && g_attachedGroup != masterGroup) {
+                removePitchDSP();
+            }
+
+            if (!g_pitchShifter) {
+                if (fmod->m_system->createDSPByType(FMOD_DSP_TYPE_PITCHSHIFT, &g_pitchShifter) != FMOD_OK || !g_pitchShifter) {
+                    g_pitchShifter = nullptr;
+                    return;
+                }
+                g_pitchShifter->setParameterFloat(FMOD_DSP_PITCHSHIFT_FFTSIZE, 4096.f);
+                g_pitchShifter->setParameterFloat(FMOD_DSP_PITCHSHIFT_OVERLAP, 8.f);
+                masterGroup->addDSP(0, g_pitchShifter);
+                g_attachedGroup = masterGroup;
+            }
+
+            g_pitchShifter->setParameterFloat(FMOD_DSP_PITCHSHIFT_PITCH, pitch);
+            g_currentPitch = pitch;
+        }
+
+        float pickRandomPitch() {
+            float minP = static_cast<float>(config::get<double>("global.pitchshift.shuffle.min", 0.75));
+            float maxP = static_cast<float>(config::get<double>("global.pitchshift.shuffle.max", 1.35));
+            minP = std::clamp(minP, 0.5f, 2.0f);
+            maxP = std::clamp(maxP, 0.5f, 2.0f);
+            if (minP > maxP) std::swap(minP, maxP);
+            if (maxP - minP < 0.01f) return minP;
+
+            static std::mt19937 rng{std::random_device{}()};
+            std::uniform_real_distribution<float> dist(minP, maxP);
+            float next = dist(rng);
+            // Avoid picking nearly the same pitch twice in a row
+            for (int i = 0; i < 4 && std::abs(next - g_currentPitch) < 0.08f; ++i) {
+                next = dist(rng);
+            }
+            return next;
+        }
     }
 
     class $hack(PitchShift) {
@@ -34,23 +92,53 @@ namespace eclipse::hacks::Global {
             auto tab = gui::MenuTab::find("tab.global");
 
             config::setIfEmpty("global.pitchshift.toggle", false);
-            config::setIfEmpty("global.pitchshift", 1.f);
+            config::setIfEmpty("global.pitchshift", 1.0);
+            config::setIfEmpty("global.pitchshift.shuffle", false);
+            config::setIfEmpty("global.pitchshift.shuffle.interval", 0.75);
+            config::setIfEmpty("global.pitchshift.shuffle.min", 0.75);
+            config::setIfEmpty("global.pitchshift.shuffle.max", 1.35);
 
             tab->addFloatToggle("global.pitchshift", 0.5f, 2.f, "%.2f")
-               ->valueCallback(setPitch)
+               ->valueCallback([](float val) {
+                   if (config::get<bool>("global.pitchshift.toggle", false) && !config::get<bool>("global.pitchshift.shuffle", false)) {
+                       applyPitch(val);
+                   }
+               })
                ->handleKeybinds()
                ->setDescription()
                ->toggleCallback([] {
-                   if (config::get<bool>("global.pitchshift.toggle", false))
-                       setPitch(config::get<double>("global.pitchshift", 1.f));
-                   else
-                       setPitch(1.f);
+                   if (config::get<bool>("global.pitchshift.toggle", false)) {
+                       g_shuffleTimer = 0.f;
+                       if (config::get<bool>("global.pitchshift.shuffle", false)) {
+                           applyPitch(pickRandomPitch());
+                       } else {
+                           applyPitch(static_cast<float>(config::get<double>("global.pitchshift", 1.0)));
+                       }
+                   } else {
+                       applyPitch(1.f);
+                   }
+               });
+
+            tab->addToggle("global.pitchshift.shuffle")
+               ->callback([](bool enabled) {
+                   g_shuffleTimer = 0.f;
+                   if (config::get<bool>("global.pitchshift.toggle", false)) {
+                       applyPitch(enabled ? pickRandomPitch() : static_cast<float>(config::get<double>("global.pitchshift", 1.0)));
+                   }
+               })
+               ->addOptions([](gui::MenuTab* options) {
+                   options->addInputFloat("global.pitchshift.shuffle.interval", 0.1f, 5.f, "%.2fs");
+                   options->addInputFloat("global.pitchshift.shuffle.min", 0.5f, 2.f, "%.2f");
+                   options->addInputFloat("global.pitchshift.shuffle.max", 0.5f, 2.f, "%.2f");
                });
         }
 
         void lateInit() override {
-            if (config::get<bool>("global.pitchshift.toggle", false))
-                setPitch(config::get<double>("global.pitchshift", 1.f));
+            if (config::get<bool>("global.pitchshift.toggle", false)) {
+                applyPitch(config::get<bool>("global.pitchshift.shuffle", false)
+                    ? pickRandomPitch()
+                    : static_cast<float>(config::get<double>("global.pitchshift", 1.0)));
+            }
         }
 
         [[nodiscard]] const char* getId() const override { return "Pitch Shift"; }
@@ -58,4 +146,32 @@ namespace eclipse::hacks::Global {
     };
 
     REGISTER_HACK(PitchShift)
+
+    class $modify(PitchShiftFMODHook, FMODAudioEngine) {
+        void update(float dt) override {
+            FMODAudioEngine::update(dt);
+
+            if (!config::get<bool>("global.pitchshift.toggle", false)) {
+                if (g_pitchShifter) {
+                    applyPitch(1.f);
+                }
+                return;
+            }
+
+            if (config::get<bool>("global.pitchshift.shuffle", false)) {
+                float interval = static_cast<float>(config::get<double>("global.pitchshift.shuffle.interval", 0.75));
+                interval = std::clamp(interval, 0.05f, 10.f);
+                g_shuffleTimer += dt;
+                if (!g_pitchShifter || g_shuffleTimer >= interval) {
+                    g_shuffleTimer = 0.f;
+                    applyPitch(pickRandomPitch());
+                }
+            } else {
+                float target = static_cast<float>(config::get<double>("global.pitchshift", 1.0));
+                if (!g_pitchShifter || std::abs(target - g_currentPitch) > 0.001f) {
+                    applyPitch(target);
+                }
+            }
+        }
+    };
 }

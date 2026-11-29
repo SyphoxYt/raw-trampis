@@ -18,9 +18,9 @@ namespace eclipse::hacks::Level {
         void update() override {
             if (!config::get<bool>("level.nopulse", false)) return;
             if (auto* fmod = FMODAudioEngine::sharedEngine()) {
-                fmod->m_pulse1 = 0.f;
-                fmod->m_pulse2 = 0.f;
-                fmod->m_pulse3 = 0.f;
+                fmod->m_pulse1 = 1.f;
+                fmod->m_pulse2 = 1.f;
+                fmod->m_pulse3 = 1.f;
             }
         }
 
@@ -34,15 +34,24 @@ namespace eclipse::hacks::Level {
 
         void update(float dt) override {
             if (auto* fmod = FMODAudioEngine::sharedEngine()) {
-                fmod->m_pulse1 = 0.f;
-                fmod->m_pulse2 = 0.f;
-                fmod->m_pulse3 = 0.f;
+                fmod->m_pulse1 = 1.f;
+                fmod->m_pulse2 = 1.f;
+                fmod->m_pulse3 = 1.f;
             }
             GJBaseGameLayer::update(dt);
+            if (auto* fmod = FMODAudioEngine::sharedEngine()) {
+                fmod->m_pulse1 = 1.f;
+                fmod->m_pulse2 = 1.f;
+                fmod->m_pulse3 = 1.f;
+            }
         }
 
         void updateAudioVisualizer() {
-            // Suppress audio visualizer pulsing while No Pulse is enabled.
+            if (auto* fmod = FMODAudioEngine::sharedEngine()) {
+                fmod->m_pulse1 = 1.f;
+                fmod->m_pulse2 = 1.f;
+                fmod->m_pulse3 = 1.f;
+            }
         }
     };
 }
