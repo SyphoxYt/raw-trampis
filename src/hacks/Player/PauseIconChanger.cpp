@@ -25,6 +25,57 @@ namespace eclipse::hacks::Player {
             }
             return plr;
         }
+
+        void syncPlayerFromGameManager(PlayerObject* plr, GameManager* gm) {
+            if (!plr || !gm) return;
+
+            auto c1 = gm->colorForIdx(gm->getPlayerColor());
+            auto c2 = gm->colorForIdx(gm->getPlayerColor2());
+            auto glowCol = gm->colorForIdx(gm->getPlayerGlowColor());
+
+            plr->setColor(c1);
+            plr->m_playerColor1 = c1;
+            plr->setSecondColor(c2);
+            plr->m_playerColor2 = c2;
+            plr->m_hasGlow = gm->getPlayerGlow();
+            plr->setGlowColor(glowCol);
+            plr->m_glowColor = glowCol;
+            plr->m_playerStreak = gm->getPlayerStreak();
+
+            plr->updatePlayerFrame(gm->getPlayerFrame());
+            if (plr->m_isShip) {
+                if (plr->m_isPlatformer)
+                    plr->updatePlayerJetpackFrame(gm->getPlayerJetpack());
+                else
+                    plr->updatePlayerShipFrame(gm->getPlayerShip());
+            } else if (plr->m_isBall) {
+                plr->updatePlayerRollFrame(gm->getPlayerBall());
+            } else if (plr->m_isBird) {
+                plr->updatePlayerBirdFrame(gm->getPlayerBird());
+            } else if (plr->m_isDart) {
+                plr->updatePlayerDartFrame(gm->getPlayerDart());
+            } else if (plr->m_isRobot) {
+                plr->updatePlayerRobotFrame(gm->getPlayerRobot());
+            } else if (plr->m_isSpider) {
+                plr->updatePlayerSpiderFrame(gm->getPlayerSpider());
+            } else if (plr->m_isSwing) {
+                plr->updatePlayerSwingFrame(gm->getPlayerSwing());
+            }
+
+            plr->updateGlowColor();
+            plr->updatePlayerGlow();
+            plr->updatePlayerArt();
+        }
+
+        void syncPlayLayerPlayers() {
+            auto* pl = PlayLayer::get();
+            auto* gm = GameManager::get();
+            if (!pl || !gm) return;
+            syncPlayerFromGameManager(pl->m_player1, gm);
+            if (pl->m_player2) {
+                syncPlayerFromGameManager(pl->m_player2, gm);
+            }
+        }
     }
 
     class $modify(PauseIconKitHook, PauseLayer) {
@@ -34,6 +85,11 @@ namespace eclipse::hacks::Player {
                     cocos2d::CCTransitionFade::create(0.5f, scene)
                 );
             }
+        }
+
+        void onResume(cocos2d::CCObject* sender) {
+            syncPlayLayerPlayers();
+            PauseLayer::onResume(sender);
         }
 
         void customSetup() override {
@@ -111,6 +167,7 @@ namespace eclipse::hacks::Player {
 
         void onBack(cocos2d::CCObject* sender) {
             if (PlayLayer::get()) {
+                syncPlayLayerPlayers();
                 cocos2d::CCDirector::get()->popSceneWithTransition(
                     0.5f,
                     cocos2d::PopTransition::kPopTransitionFade
@@ -167,6 +224,7 @@ namespace eclipse::hacks::Player {
                 plr->m_playerStreak = gm->getPlayerStreak();
             }
             plr->updatePlayerArt();
+            syncPlayLayerPlayers();
         }
     };
 

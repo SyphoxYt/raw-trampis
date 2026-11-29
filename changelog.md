@@ -1,6 +1,15 @@
 # RawTrampis Pro — Release History
 
-This changelog records the project’s user-visible changes from v1.0.0 through v4.6.6. The headings use Geode-supported color tags so important fixes and updates are easy to scan.
+This changelog records the project’s user-visible changes from v1.0.0 through v4.6.7. The headings use Geode-supported color tags so important fixes and updates are easy to scan.
+
+## v4.6.7 — Pause Icon Kit Live Player Sync Fix
+
+**Fixes the Pause Menu Icon Kit so icon, color, and glow changes apply immediately inside the active level without needing to leave and rejoin.**
+
+### <c-40e34a>FIXED</c> Live In-Level Icon Kit Updates
+- **Immediate Player Sync:** Added full `GameManager` -> `PlayLayer` player syncing (`syncPlayLayerPlayers`) on `GJGarageLayer::onSelect`, `GJGarageLayer::onBack`, and `PauseLayer::onResume` so changing icons, colors, or glow in the pause-menu Icon Kit updates `m_player1` and `m_player2` immediately in-level.
+
+---
 
 ## v4.6.6 — Frame Extrapolation Placement & Polish
 
