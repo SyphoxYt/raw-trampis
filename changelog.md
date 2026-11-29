@@ -1,6 +1,15 @@
 # RawTrampis Pro — Release History
 
-This changelog records the project’s user-visible changes from v1.0.0 through v4.6.51. The headings use Geode-supported color tags so important fixes and updates are easy to scan.
+This changelog records the project’s user-visible changes from v1.0.0 through v4.6.6. The headings use Geode-supported color tags so important fixes and updates are easy to scan.
+
+## v4.6.6 — Frame Extrapolation Placement & Polish
+
+**Places Frame Extrapolation directly under Physics Bypass in the Global tab while keeping its outer-hook priority for smooth sub-tick visual interpolation.**
+
+### <c-40e34a>FIXED</c> Menu Ordering & Frame Extrapolation
+- **Global Tab Placement:** Adjusted `FrameExtrapolation` hack priority (`-13`) so it appears directly below **Physics Bypass** (`-14`) instead of at the top of the Global tab, while keeping its `GJBaseGameLayer::update` hook priority at `-20` so it wraps outside TPS Bypass and receives true render `dt`.
+
+---
 
 ## v4.6.51 — Icon Kit Stay-in-Level, Button Size, & Updater Version Text Fix
 

@@ -18,7 +18,7 @@ namespace eclipse::hacks::Global {
         }
 
         [[nodiscard]] const char* getId() const override { return "Frame Extrapolation"; }
-        [[nodiscard]] int32_t getPriority() const override { return -20; }
+        [[nodiscard]] int32_t getPriority() const override { return -13; }
     };
 
     REGISTER_HACK(FrameExtrapolation)

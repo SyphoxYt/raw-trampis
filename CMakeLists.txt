@@ -12,7 +12,7 @@ else()
 endif()
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
-project(RawTrampis VERSION 4.6.51 LANGUAGES CXX)
+project(RawTrampis VERSION 4.6.6 LANGUAGES CXX)
 
 # Sources
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS src/*.cpp)
