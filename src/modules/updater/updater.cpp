@@ -166,25 +166,27 @@ namespace eclipse::updater {
 
                 if (downloadUrl.empty()) return;
 
-                geode::createQuickPopup(
-                    "New Version Available",
-                    fmt::format(
-                        "A new version of <cl>RawTrampis</c> is available!\n\n"
-                        "Installed: <cy>{}</c>\n"
-                        "Latest: <cg>{}</c>\n\n"
-                        "Download and install now?",
-                        currentVer.toVString(),
-                        remoteVer.toVString()
-                    ),
-                    "Later",
-                    "Update",
-                    [downloadUrl = std::move(downloadUrl), tag = remoteVer.toVString()](auto*, bool update) {
-                        if (!update) return;
-                        if (auto* popup = UpdateInstallPopup::create(downloadUrl, tag)) {
-                            popup->show();
+                geode::Loader::get()->queueInMainThread([downloadUrl = std::move(downloadUrl), currentStr = currentVer.toVString(), latestStr = remoteVer.toVString()]() mutable {
+                    geode::createQuickPopup(
+                        "New Version Available",
+                        fmt::format(
+                            "A new version of <cl>RawTrampis</c> is available!\n\n"
+                            "Installed: <cy>{}</c>\n"
+                            "Latest: <cg>{}</c>\n\n"
+                            "Download and install now?",
+                            currentStr,
+                            latestStr
+                        ),
+                        "Later",
+                        "Update",
+                        [downloadUrl = std::move(downloadUrl), tag = std::move(latestStr)](auto*, bool update) {
+                            if (!update) return;
+                            if (auto* popup = UpdateInstallPopup::create(downloadUrl, tag)) {
+                                popup->show();
+                            }
                         }
-                    }
-                );
+                    );
+                });
             }
         );
     }
