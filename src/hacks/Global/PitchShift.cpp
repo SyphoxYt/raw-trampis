@@ -107,6 +107,13 @@ namespace eclipse::hacks::Global {
             }
             bypassReverbOnControl(fmod->m_backgroundMusicChannel, enabled);
             bypassReverbOnControl(fmod->m_reverbChannel, enabled);
+            bypassReverbOnControl(fmod->m_globalChannel, enabled);
+            for (auto& [id, grp] : fmod->m_reverbChannelGroups) {
+                bypassReverbOnControl(grp, enabled);
+            }
+            for (auto& [id, grp] : fmod->m_globalChannelGroups) {
+                bypassReverbOnControl(grp, enabled);
+            }
             if (fmod->m_system) {
                 FMOD::ChannelGroup* masterGroup = nullptr;
                 if (fmod->m_system->getMasterChannelGroup(&masterGroup) == FMOD_OK) {
@@ -202,6 +209,13 @@ namespace eclipse::hacks::Global {
     REGISTER_HACK(PitchShift)
 
     class $modify(PitchShiftFMODHook, FMODAudioEngine) {
+        FMOD::ChannelGroup* getChannelGroup(int id, bool reverb) {
+            if (config::get<bool>("global.pitchshift.noreverb", false)) {
+                return FMODAudioEngine::getChannelGroup(id, false);
+            }
+            return FMODAudioEngine::getChannelGroup(id, reverb);
+        }
+
         void updateReverb(FMODReverbPreset preset, bool force) {
             if (config::get<bool>("global.pitchshift.noreverb", false)) {
                 FMODAudioEngine::updateReverb(static_cast<FMODReverbPreset>(0), true);

@@ -1,6 +1,21 @@
 # RawTrampis Pro — Release History
 
-This changelog records the project’s user-visible changes from v1.0.0 through v5.0.2. The headings use Geode-supported color tags so important fixes and updates are easy to scan.
+This changelog records the project’s user-visible changes from v1.0.0 through v6.0.0. The headings use Geode-supported color tags so important fixes and updates are easy to scan.
+
+## v6.0.0 — RAWTRAMPIS LIFE (Qt 6 + QML Liquid Glass) & Reverb Removal Fix
+
+**Introduces RAWTRAMPIS LIFE (`Ctrl+N`) built inside RawTrampis using Qt 6 + Qt Quick + QML, plus a complete fix for Remove Song Reverb.**
+
+### <c-4aa3df>ADDED</c> RAWTRAMPIS LIFE — Personal Geometry Dash Chronicle
+- **Qt 6 + QML Panel GUI:** Toggle anytime with **Ctrl+N** (or the button in `Global`). Built as a floating desktop **panel window** (not a dropdown) — freely draggable, 8-way edge/corner resizable, minimizable, and equipped with Escape/Close focus restoration back to Geometry Dash.
+- **iOS 27 Liquid Glass Design & Motion:** Multi-layer translucent surfaces, Windows DWM Acrylic composition, specular borders, dynamic ambient aurora lighting, smooth entrance/exit transitions, staggered cards, animated counters, and a **Reduced Motion** accessibility toggle.
+- **Authentic Career Tracking:** Automatically tracks active gameplay playtime (excluding menus/pause/idle), Normal vs Practice attempts and time splits, single-death counting, personal best percentages, completions, sessions, and daily streaks with atomic saves, rolling backups, crash recovery, and JSON export/import.
+- **8 Full Sections:** `Overview` (Total Time Played Hero + Days/Years equivalents + 6 stat cards + Personal Highlights), `Levels` (search/sort/filter + inline manual difficulty/Demon tagging), `Activity` (`7D / 30D / 12M / All` charts + 26-week heatmap + milestones), `Records`, `Badges` (24 bespoke vector badges across `Common`–`Mythic` tiers with pin-to-showcase), `History`, `Insights`, and `Settings`.
+
+### <c-40e34a>FIXED</c> Remove Song Reverb
+- **FMOD Reverb Group & DSP Bypass:** Hooked `FMODAudioEngine::getChannelGroup` to disable reverb channel routing when enabled and bypassed `FMOD_DSP_TYPE_SFXREVERB` across background music, reverb, global channel groups, and the master channel group.
+
+---
 
 ## v5.0.2 — Duplicate ID Fix, Auto Deafen Fix, & End-Screen Alignment
 

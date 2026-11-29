@@ -655,7 +655,7 @@
     "shortcuts.clipsy": "Open Clipsy",
     "shortcuts.clipsy.desc": "Opens new chat with Clipsy - an AI chatbot",
     "tab.rawtrampis": "RawTrampis",
-    "rawtrampis.pro-label": "RawTrampis Pro  |  Version 5.0.2",
+    "rawtrampis.pro-label": "RawTrampis Pro  |  Version 6.0.0",
     "bypass.challengelevel": "Challenge Level",
     "bypass.challengelevel.desc": "Unlocks The Challenge without needing 200 diamonds.",
     "bypass.keymaster": "Keymaster",
@@ -736,5 +736,10 @@
     "rawtrampis.save-profile": "Save Profile",
     "rawtrampis.save-profile.desc": "Save your current feature settings and interface configuration as a reusable profile.",
     "rawtrampis.load-profile": "Load Profile",
-    "rawtrampis.load-profile.desc": "Load the profile matching the name above and immediately refresh registered feature settings."
+    "rawtrampis.load-profile.desc": "Load the profile matching the name above and immediately refresh registered feature settings.",
+    "life.open-dashboard": "Open RawTrampis Life",
+    "life.open-dashboard.desc": "Opens the Qt 6 + QML iOS 27 Liquid Glass Geometry Dash life tracker panel (Ctrl+N).",
+    "life.prevent-during-gameplay": "Guard RawTrampis Life in Level",
+    "life.prevent-during-gameplay.desc": "Prevents Ctrl+N from opening RawTrampis Life mid-attempt unless the level is paused or completed.",
+    "life.toggleKeybind": "Toggle RawTrampis Life"
 }
