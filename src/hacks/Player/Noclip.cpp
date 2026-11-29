@@ -352,8 +352,9 @@ namespace eclipse::hacks::Player {
             auto* attemptsLabel = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(m_mainLayer->getChildByID("attempts-label"));
             auto* jumpsLabel = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(m_mainLayer->getChildByID("jumps-label"));
             auto* timeLabel = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(m_mainLayer->getChildByID("time-label"));
+            auto* pointsLabel = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(m_mainLayer->getChildByID("points-label"));
 
-            if (!attemptsLabel || !jumpsLabel || !timeLabel) {
+            if (!attemptsLabel || !jumpsLabel || !timeLabel || (isPlatformer && !pointsLabel)) {
                 for (auto* child : geode::cocos::CCArrayExt<cocos2d::CCNode*>(m_mainLayer->getChildren())) {
                     auto* lbl = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(child);
                     if (!lbl) continue;
@@ -361,6 +362,7 @@ namespace eclipse::hacks::Player {
                     if (!attemptsLabel && str.starts_with("Attempts:")) attemptsLabel = lbl;
                     else if (!jumpsLabel && str.starts_with("Jumps:")) jumpsLabel = lbl;
                     else if (!timeLabel && str.starts_with("Time:")) timeLabel = lbl;
+                    else if (!pointsLabel && str.starts_with("Points:")) pointsLabel = lbl;
                 }
             }
 
@@ -371,33 +373,29 @@ namespace eclipse::hacks::Player {
                 ? std::max(18.f, std::abs(jumpsLabel->getPositionY() - timeLabel->getPositionY()))
                 : 24.f;
 
-            float origMidY = (attemptsLabel && timeLabel)
-                ? (attemptsLabel->getPositionY() + timeLabel->getPositionY()) * 0.5f
-                : (winSize.height / 2.f + 12.f);
+            // Anchor the bottom of our stat block slightly above the original lowest stat label
+            // so extra labels below (e.g. StartPos %, coins, verification notice) never overlap.
+            float origBottomY = (isPlatformer && pointsLabel)
+                ? pointsLabel->getPositionY()
+                : (timeLabel ? timeLabel->getPositionY() : winSize.height / 2.f - 18.f);
 
-            int totalLines = isPlatformer ? 4 : 5;
-            float targetScale = isPlatformer ? origScale * 0.9f : origScale * 0.8f;
-            float lineStep = isPlatformer ? std::max(18.f, origStep * 0.88f) : std::max(17.f, origStep * 0.78f);
-            float topY = origMidY + lineStep * static_cast<float>(totalLines - 1) * 0.5f;
+            std::vector<cocos2d::CCLabelBMFont*> existingLabels;
+            if (attemptsLabel) existingLabels.push_back(attemptsLabel);
+            if (jumpsLabel) existingLabels.push_back(jumpsLabel);
+            if (timeLabel) existingLabels.push_back(timeLabel);
+            if (isPlatformer && pointsLabel) existingLabels.push_back(pointsLabel);
+
+            int extraLines = isPlatformer ? 1 : 2;
+            int totalLines = static_cast<int>(existingLabels.size()) + extraLines;
+            float targetScale = isPlatformer ? origScale * 0.88f : origScale * 0.80f;
+            float lineStep = isPlatformer ? std::max(17.f, origStep * 0.84f) : std::max(16.f, origStep * 0.78f);
+            float bottomY = origBottomY + 6.f;
+            float topY = bottomY + lineStep * static_cast<float>(totalLines - 1);
 
             int lineIdx = 0;
-            if (attemptsLabel) {
-                attemptsLabel->setScale(targetScale);
-                attemptsLabel->setPosition({centerX, topY - lineStep * lineIdx++});
-            } else {
-                lineIdx++;
-            }
-            if (jumpsLabel) {
-                jumpsLabel->setScale(targetScale);
-                jumpsLabel->setPosition({centerX, topY - lineStep * lineIdx++});
-            } else {
-                lineIdx++;
-            }
-            if (timeLabel) {
-                timeLabel->setScale(targetScale);
-                timeLabel->setPosition({centerX, topY - lineStep * lineIdx++});
-            } else {
-                lineIdx++;
+            for (auto* lbl : existingLabels) {
+                lbl->setScale(targetScale);
+                lbl->setPosition({centerX, topY - lineStep * lineIdx++});
             }
 
             auto* deathsLabel = cocos2d::CCLabelBMFont::create(

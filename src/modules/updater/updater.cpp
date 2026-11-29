@@ -1,9 +1,11 @@
 #include "updater.hpp"
 
 #include <Geode/Geode.hpp>
+#include <Geode/modify/MenuLayer.hpp>
 #include <Geode/ui/Popup.hpp>
 #include <Geode/utils/web.hpp>
 #include <matjson.hpp>
+#include <optional>
 
 using namespace geode::prelude;
 
@@ -11,7 +13,17 @@ namespace eclipse::updater {
     namespace {
         constexpr std::string_view LATEST_RELEASE_URL = "https://api.github.com/repos/SyphoxYt/raw-trampis/releases/latest";
         bool s_checkedThisSession = false;
+        bool s_menuReady = false;
         geode::async::TaskHolder<web::WebResponse> s_checkTask;
+
+        struct PendingUpdate {
+            std::string downloadUrl;
+            std::string currentVer;
+            std::string latestVer;
+        };
+        std::optional<PendingUpdate> s_pendingUpdate;
+
+        void tryShowPendingUpdate();
 
         class UpdateInstallPopup : public geode::Popup {
         protected:
@@ -166,28 +178,54 @@ namespace eclipse::updater {
 
                 if (downloadUrl.empty()) return;
 
-                geode::Loader::get()->queueInMainThread([downloadUrl = std::move(downloadUrl), currentStr = currentVer.toVString(), latestStr = remoteVer.toVString()]() mutable {
-                    geode::createQuickPopup(
-                        "New Version Available",
-                        fmt::format(
-                            "A new version of <cl>RawTrampis</c> is available!\n\n"
-                            "Installed: <cy>{}</c>\n"
-                            "Latest: <cg>{}</c>\n\n"
-                            "Download and install now?",
-                            currentStr,
-                            latestStr
-                        ),
-                        "Later",
-                        "Update",
-                        [downloadUrl = std::move(downloadUrl), tag = std::move(latestStr)](auto*, bool update) {
-                            if (!update) return;
-                            if (auto* popup = UpdateInstallPopup::create(downloadUrl, tag)) {
-                                popup->show();
-                            }
-                        }
-                    );
+                s_pendingUpdate = PendingUpdate{
+                    std::move(downloadUrl),
+                    currentVer.toVString(),
+                    remoteVer.toVString()
+                };
+                geode::Loader::get()->queueInMainThread([] {
+                    tryShowPendingUpdate();
                 });
             }
         );
+    }
+
+    namespace {
+        void tryShowPendingUpdate() {
+            if (!s_pendingUpdate.has_value()) return;
+            auto* scene = CCDirector::get()->getRunningScene();
+            if (!scene || (!s_menuReady && !scene->getChildByType<MenuLayer>(0))) return;
+
+            auto info = std::move(*s_pendingUpdate);
+            s_pendingUpdate.reset();
+
+            geode::createQuickPopup(
+                "New Version Available",
+                fmt::format(
+                    "A new version of <cl>RawTrampis</c> is available!\n\n"
+                    "Installed: <cy>{}</c>\n"
+                    "Latest: <cg>{}</c>\n\n"
+                    "Download and install now?",
+                    info.currentVer,
+                    info.latestVer
+                ),
+                "Later",
+                "Update",
+                [downloadUrl = std::move(info.downloadUrl), tag = std::move(info.latestVer)](auto*, bool update) {
+                    if (!update) return;
+                    if (auto* popup = UpdateInstallPopup::create(downloadUrl, tag)) {
+                        popup->show();
+                    }
+                }
+            );
+        }
+
+        class $modify(UpdaterMenuLayerHook, MenuLayer) {
+            void onEnterTransitionDidFinish() override {
+                MenuLayer::onEnterTransitionDidFinish();
+                s_menuReady = true;
+                tryShowPendingUpdate();
+            }
+        };
     }
 }

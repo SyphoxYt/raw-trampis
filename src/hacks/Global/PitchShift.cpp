@@ -1,11 +1,14 @@
 #include <modules/config/config.hpp>
 #include <modules/gui/gui.hpp>
+#include <modules/gui/components/combo.hpp>
 #include <modules/gui/components/float-toggle.hpp>
+#include <modules/gui/components/label.hpp>
 #include <modules/gui/components/toggle.hpp>
 #include <modules/hack/hack.hpp>
 
 #include <Geode/binding/FMODAudioEngine.hpp>
 #include <Geode/modify/FMODAudioEngine.hpp>
+#include <Geode/modify/PlayLayer.hpp>
 #include <algorithm>
 #include <random>
 
@@ -15,6 +18,13 @@ namespace eclipse::hacks::Global {
         FMOD::ChannelGroup* g_attachedGroup = nullptr;
         float g_currentPitch = 1.f;
         float g_shuffleTimer = 0.f;
+        gui::LabelComponent* g_pitchStatusLabel = nullptr;
+
+        void updateStatusLabel() {
+            if (g_pitchStatusLabel) {
+                g_pitchStatusLabel->setText(fmt::format("Current Pitch: {:.2f}x", g_currentPitch));
+            }
+        }
 
         void removePitchDSP() {
             if (g_pitchShifter) {
@@ -35,6 +45,7 @@ namespace eclipse::hacks::Global {
             if (!enabled) {
                 removePitchDSP();
                 g_currentPitch = 1.f;
+                updateStatusLabel();
                 return;
             }
 
@@ -42,6 +53,7 @@ namespace eclipse::hacks::Global {
             if (std::abs(pitch - 1.f) < 0.001f && !config::get<bool>("global.pitchshift.shuffle", false)) {
                 removePitchDSP();
                 g_currentPitch = 1.f;
+                updateStatusLabel();
                 return;
             }
 
@@ -66,6 +78,7 @@ namespace eclipse::hacks::Global {
 
             g_pitchShifter->setParameterFloat(FMOD_DSP_PITCHSHIFT_PITCH, pitch);
             g_currentPitch = pitch;
+            updateStatusLabel();
         }
 
         float pickRandomPitch() {
@@ -79,7 +92,6 @@ namespace eclipse::hacks::Global {
             static std::mt19937 rng{std::random_device{}()};
             std::uniform_real_distribution<float> dist(minP, maxP);
             float next = dist(rng);
-            // Avoid picking nearly the same pitch twice in a row
             for (int i = 0; i < 4 && std::abs(next - g_currentPitch) < 0.08f; ++i) {
                 next = dist(rng);
             }
@@ -94,6 +106,7 @@ namespace eclipse::hacks::Global {
             config::setIfEmpty("global.pitchshift.toggle", false);
             config::setIfEmpty("global.pitchshift", 1.0);
             config::setIfEmpty("global.pitchshift.shuffle", false);
+            config::setIfEmpty("global.pitchshift.shuffle.mode", 1); // 0 = Timer, 1 = Every Attempt, 2 = Both
             config::setIfEmpty("global.pitchshift.shuffle.interval", 0.75);
             config::setIfEmpty("global.pitchshift.shuffle.min", 0.75);
             config::setIfEmpty("global.pitchshift.shuffle.max", 1.35);
@@ -127,6 +140,8 @@ namespace eclipse::hacks::Global {
                    }
                })
                ->addOptions([](gui::MenuTab* options) {
+                   g_pitchStatusLabel = options->addLabel(fmt::format("Current Pitch: {:.2f}x", g_currentPitch));
+                   options->addCombo("global.pitchshift.shuffle.mode", {"Timer", "Every Attempt", "Both"}, 1);
                    options->addInputFloat("global.pitchshift.shuffle.interval", 0.1f, 5.f, "%.2fs");
                    options->addInputFloat("global.pitchshift.shuffle.min", 0.5f, 2.f, "%.2f");
                    options->addInputFloat("global.pitchshift.shuffle.max", 0.5f, 2.f, "%.2f");
@@ -159,11 +174,16 @@ namespace eclipse::hacks::Global {
             }
 
             if (config::get<bool>("global.pitchshift.shuffle", false)) {
-                float interval = static_cast<float>(config::get<double>("global.pitchshift.shuffle.interval", 0.75));
-                interval = std::clamp(interval, 0.05f, 10.f);
-                g_shuffleTimer += dt;
-                if (!g_pitchShifter || g_shuffleTimer >= interval) {
-                    g_shuffleTimer = 0.f;
+                int mode = config::get<int>("global.pitchshift.shuffle.mode", 1);
+                if (mode == 0 || mode == 2) {
+                    float interval = static_cast<float>(config::get<double>("global.pitchshift.shuffle.interval", 0.75));
+                    interval = std::clamp(interval, 0.05f, 10.f);
+                    g_shuffleTimer += dt;
+                    if (!g_pitchShifter || g_shuffleTimer >= interval) {
+                        g_shuffleTimer = 0.f;
+                        applyPitch(pickRandomPitch());
+                    }
+                } else if (!g_pitchShifter) {
                     applyPitch(pickRandomPitch());
                 }
             } else {
@@ -171,6 +191,19 @@ namespace eclipse::hacks::Global {
                 if (!g_pitchShifter || std::abs(target - g_currentPitch) > 0.001f) {
                     applyPitch(target);
                 }
+            }
+        }
+    };
+
+    class $modify(PitchShiftPLHook, PlayLayer) {
+        void resetLevel() override {
+            PlayLayer::resetLevel();
+            if (!config::get<bool>("global.pitchshift.toggle", false)) return;
+            if (!config::get<bool>("global.pitchshift.shuffle", false)) return;
+            int mode = config::get<int>("global.pitchshift.shuffle.mode", 1);
+            if (mode == 1 || mode == 2) {
+                g_shuffleTimer = 0.f;
+                applyPitch(pickRandomPitch());
             }
         }
     };

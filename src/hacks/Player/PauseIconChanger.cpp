@@ -1,5 +1,6 @@
 #include <modules/config/config.hpp>
 #include <modules/gui/gui.hpp>
+#include <modules/gui/color.hpp>
 #include <modules/gui/components/toggle.hpp>
 #include <modules/hack/hack.hpp>
 #include <utils.hpp>
@@ -26,7 +27,8 @@ namespace eclipse::hacks::Player {
             Col1,
             Col2,
             Glow,
-            Extra
+            Extra,
+            WaveTrail
         };
 
         struct ModeInfo {
@@ -83,15 +85,18 @@ namespace eclipse::hacks::Player {
             auto c2 = gm->colorForIdx(isSecond ? gm->getPlayerColor() : gm->getPlayerColor2());
             auto glowCol = gm->colorForIdx(gm->getPlayerGlowColor());
 
-            player->setColor(c1);
-            player->setSecondColor(c2);
             player->m_hasGlow = gm->getPlayerGlow();
             player->m_glowColor = glowCol;
-            player->updateGlowColor();
-            player->updatePlayerGlow();
+            player->m_playerStreak = gm->getPlayerStreak();
 
+            // Always update cube rider frame, plus the active vehicle frame
+            player->updatePlayerFrame(gm->getPlayerFrame());
             if (player->m_isShip) {
-                player->updatePlayerShipFrame(gm->getPlayerShip());
+                if (player->m_isPlatformer) {
+                    player->updatePlayerJetpackFrame(gm->getPlayerJetpack());
+                } else {
+                    player->updatePlayerShipFrame(gm->getPlayerShip());
+                }
             } else if (player->m_isBall) {
                 player->updatePlayerRollFrame(gm->getPlayerBall());
             } else if (player->m_isBird) {
@@ -104,9 +109,12 @@ namespace eclipse::hacks::Player {
                 player->updatePlayerSpiderFrame(gm->getPlayerSpider());
             } else if (player->m_isSwing) {
                 player->updatePlayerSwingFrame(gm->getPlayerSwing());
-            } else {
-                player->updatePlayerFrame(gm->getPlayerFrame());
             }
+
+            player->setColor(c1);
+            player->setSecondColor(c2);
+            player->updateGlowColor();
+            player->updatePlayerGlow();
             player->updatePlayerArt();
         }
 
@@ -130,6 +138,17 @@ namespace eclipse::hacks::Player {
                 sp->disableGlowOutline();
             }
         }
+
+        cocos2d::CCNode* makeColorSwatch(cocos2d::ccColor3B col, float size) {
+            auto* border = cocos2d::CCLayerColor::create({0, 0, 0, 255}, size, size);
+            border->ignoreAnchorPointForPosition(false);
+            border->setAnchorPoint({0.5f, 0.5f});
+
+            auto* fill = cocos2d::CCLayerColor::create({col.r, col.g, col.b, 255}, size - 2.f, size - 2.f);
+            fill->setPosition({1.f, 1.f});
+            border->addChild(fill);
+            return border;
+        }
     }
 
     class IconChangerPopup : public geode::Popup {
@@ -144,41 +163,49 @@ namespace eclipse::hacks::Player {
         cocos2d::CCNode* m_contentContainer = nullptr;
 
         bool init() override {
-            if (!Popup::init(480.f, 295.f, "GJ_square01.png"))
+            if (!Popup::init(500.f, 300.f, "GJ_square05.png"))
                 return false;
 
             this->setTitle("Icon Customizer");
 
             auto size = m_mainLayer->getContentSize();
 
-            // Top preview bar background
-            auto* previewBg = cocos2d::extension::CCScale9Sprite::create("square02_001.png");
-            previewBg->setOpacity(110);
-            previewBg->setContentSize({448.f, 48.f});
-            previewBg->setPosition({size.width / 2.f, size.height - 54.f});
-            m_mainLayer->addChild(previewBg);
+            // GD-style green ground + background preview banner at the top
+            auto* bannerBg = cocos2d::CCLayerColor::create({0, 125, 0, 255}, 468.f, 54.f);
+            bannerBg->ignoreAnchorPointForPosition(false);
+            bannerBg->setAnchorPoint({0.5f, 0.5f});
+            bannerBg->setPosition({size.width / 2.f, size.height - 56.f});
+            m_mainLayer->addChild(bannerBg);
+
+            auto* groundStrip = cocos2d::CCLayerColor::create({0, 200, 0, 255}, 468.f, 12.f);
+            groundStrip->setPosition({0.f, 0.f});
+            bannerBg->addChild(groundStrip);
+
+            auto* groundLine = cocos2d::CCLayerColor::create({255, 255, 255, 220}, 468.f, 1.5f);
+            groundLine->setPosition({0.f, 12.f});
+            bannerBg->addChild(groundLine);
 
             m_previewContainer = cocos2d::CCNode::create();
-            m_previewContainer->setPosition({size.width / 2.f, size.height - 54.f});
+            m_previewContainer->setPosition({size.width / 2.f, size.height - 56.f});
             m_mainLayer->addChild(m_previewContainer);
 
             m_modeBarContainer = cocos2d::CCNode::create();
-            m_modeBarContainer->setPosition({size.width / 2.f, size.height - 96.f});
+            m_modeBarContainer->setPosition({size.width / 2.f, size.height - 99.f});
             m_mainLayer->addChild(m_modeBarContainer);
 
             m_subTabContainer = cocos2d::CCNode::create();
-            m_subTabContainer->setPosition({size.width / 2.f, size.height - 128.f});
+            m_subTabContainer->setPosition({size.width / 2.f, size.height - 131.f});
             m_mainLayer->addChild(m_subTabContainer);
 
-            // Content panel background
+            // Dark grid/content panel background
             auto* contentBg = cocos2d::extension::CCScale9Sprite::create("square02_001.png");
-            contentBg->setOpacity(90);
-            contentBg->setContentSize({448.f, 134.f});
-            contentBg->setPosition({size.width / 2.f, 78.f});
+            contentBg->setOpacity(125);
+            contentBg->setContentSize({468.f, 134.f});
+            contentBg->setPosition({size.width / 2.f, 79.f});
             m_mainLayer->addChild(contentBg);
 
             m_contentContainer = cocos2d::CCNode::create();
-            m_contentContainer->setPosition({size.width / 2.f, 78.f});
+            m_contentContainer->setPosition({size.width / 2.f, 79.f});
             m_mainLayer->addChild(m_contentContainer);
 
             rebuildAll();
@@ -197,7 +224,27 @@ namespace eclipse::hacks::Player {
             auto* gm = GameManager::get();
             if (!gm) return;
 
-            constexpr float spacing = 46.f;
+            if (m_selectedMode == IconType::Wave) {
+                auto* draw = cocos2d::CCDrawNode::create();
+                std::array<cocos2d::CCPoint, 6> pts = {{
+                    {-220.f, -12.f}, {-175.f, 10.f}, {-130.f, -12.f},
+                    {-85.f, 10.f}, {-40.f, -12.f}, {0.f, 2.f}
+                }};
+                cocos2d::ccColor4F trailCol{1.f, 1.f, 1.f, 0.85f};
+                if (config::get<bool>("player.customwavetrail", false) && config::get<bool>("player.customwavetrail.customcolor", false)) {
+                    auto c = config::get<gui::Color>("player.customwavetrail.color", gui::Colors::WHITE);
+                    trailCol = {c.r, c.g, c.b, 0.9f};
+                }
+                for (size_t i = 0; i + 1 < pts.size(); ++i) {
+                    draw->drawSegment(pts[i], pts[i + 1], 2.5f, trailCol);
+                }
+                m_previewContainer->addChild(draw);
+            }
+
+            auto* menu = cocos2d::CCMenu::create();
+            menu->setPosition({0.f, 0.f});
+
+            constexpr float spacing = 48.f;
             float startX = -spacing * static_cast<float>(kModes.size() - 1) * 0.5f;
 
             for (size_t i = 0; i < kModes.size(); ++i) {
@@ -206,10 +253,19 @@ namespace eclipse::hacks::Player {
                 sp->updatePlayerFrame(getIconId(gm, mode), mode);
                 applyColorsToSimplePlayer(sp, gm);
                 bool selected = (mode == m_selectedMode);
-                sp->setScale(selected ? 0.95f : 0.78f);
-                sp->setPosition({startX + spacing * static_cast<float>(i), 0.f});
-                m_previewContainer->addChild(sp);
+                sp->setScale(selected ? 0.96f : 0.78f);
+
+                auto* btn = CCMenuItemSpriteExtra::create(
+                    sp,
+                    this,
+                    menu_selector(IconChangerPopup::onSelectMode)
+                );
+                btn->setTag(static_cast<int>(mode));
+                btn->setPosition({startX + spacing * static_cast<float>(i), selected ? -2.f : -4.f});
+                menu->addChild(btn);
             }
+
+            m_previewContainer->addChild(menu);
         }
 
         void rebuildModeBar() {
@@ -220,7 +276,7 @@ namespace eclipse::hacks::Player {
             auto* menu = cocos2d::CCMenu::create();
             menu->setPosition({0.f, 0.f});
 
-            constexpr float spacing = 46.f;
+            constexpr float spacing = 48.f;
             float startX = -spacing * static_cast<float>(kModes.size() - 1) * 0.5f;
 
             for (size_t i = 0; i < kModes.size(); ++i) {
@@ -230,14 +286,14 @@ namespace eclipse::hacks::Player {
                 auto* sp = SimplePlayer::create(getIconId(gm, mode));
                 sp->updatePlayerFrame(getIconId(gm, mode), mode);
                 applyColorsToSimplePlayer(sp, gm);
-                sp->setScale(0.62f);
+                sp->setScale(0.58f);
 
                 auto* circle = geode::CircleButtonSprite::create(
                     sp,
                     active ? geode::CircleBaseColor::Green : geode::CircleBaseColor::Gray,
                     geode::CircleBaseSize::Small
                 );
-                circle->setScale(0.85f);
+                circle->setScale(0.84f);
 
                 auto* btn = CCMenuItemSpriteExtra::create(
                     circle,
@@ -261,27 +317,32 @@ namespace eclipse::hacks::Player {
                 CustomizerTab tab;
                 const char* label;
             };
-            constexpr std::array<TabDef, 5> tabs = {{
+            std::vector<TabDef> tabs = {
                 {CustomizerTab::Icons, "Icons"},
                 {CustomizerTab::Col1, "Col 1"},
                 {CustomizerTab::Col2, "Col 2"},
                 {CustomizerTab::Glow, "Glow"},
                 {CustomizerTab::Extra, "Extra"},
-            }};
+            };
+            if (m_selectedMode == IconType::Wave) {
+                tabs.push_back({CustomizerTab::WaveTrail, "Wave Trail"});
+            } else if (m_tab == CustomizerTab::WaveTrail) {
+                m_tab = CustomizerTab::Icons;
+            }
 
-            constexpr float spacing = 84.f;
+            float spacing = (tabs.size() == 6) ? 74.f : 88.f;
             float startX = -spacing * static_cast<float>(tabs.size() - 1) * 0.5f;
 
             for (size_t i = 0; i < tabs.size(); ++i) {
                 bool active = (tabs[i].tab == m_tab);
                 auto* spr = ButtonSprite::create(
                     tabs[i].label,
-                    64,
+                    tabs.size() == 6 ? 56 : 66,
                     true,
                     "bigFont.fnt",
                     active ? "GJ_button_01.png" : "GJ_button_04.png",
                     24.f,
-                    0.5f
+                    tabs.size() == 6 ? 0.42f : 0.5f
                 );
                 auto* btn = CCMenuItemSpriteExtra::create(
                     spr,
@@ -304,6 +365,7 @@ namespace eclipse::hacks::Player {
                 case CustomizerTab::Col2: buildColorGrid(1); break;
                 case CustomizerTab::Glow: buildColorGrid(2); break;
                 case CustomizerTab::Extra: buildExtraTab(); break;
+                case CustomizerTab::WaveTrail: buildWaveTrailTab(); break;
             }
         }
 
@@ -312,7 +374,7 @@ namespace eclipse::hacks::Player {
             if (!gm) return;
 
             int total = std::max(1, gm->countForType(m_selectedMode));
-            constexpr int cols = 12;
+            constexpr int cols = 13;
             constexpr int rows = 4;
             constexpr int perPage = cols * rows;
             int totalPages = std::max(1, (total + perPage - 1) / perPage);
@@ -322,7 +384,7 @@ namespace eclipse::hacks::Player {
             auto* menu = cocos2d::CCMenu::create();
             menu->setPosition({0.f, 0.f});
 
-            constexpr float cellW = 32.f;
+            constexpr float cellW = 31.f;
             constexpr float cellH = 30.f;
             float startX = -cellW * static_cast<float>(cols - 1) * 0.5f;
             float startY = cellH * static_cast<float>(rows - 1) * 0.5f;
@@ -338,7 +400,7 @@ namespace eclipse::hacks::Player {
                 auto* sp = SimplePlayer::create(id);
                 sp->updatePlayerFrame(id, m_selectedMode);
                 applyColorsToSimplePlayer(sp, gm);
-                sp->setScale(0.74f);
+                sp->setScale(0.72f);
 
                 auto* btn = CCMenuItemSpriteExtra::create(
                     sp,
@@ -352,7 +414,7 @@ namespace eclipse::hacks::Player {
 
                 if (id == currentId) {
                     if (auto* sel = cocos2d::CCSprite::createWithSpriteFrameName("GJ_select_001.png")) {
-                        sel->setScale(0.75f);
+                        sel->setScale(0.72f);
                         sel->setPosition(pos);
                         m_contentContainer->addChild(sel, 5);
                     }
@@ -360,18 +422,28 @@ namespace eclipse::hacks::Player {
             }
 
             if (totalPages > 1) {
-                auto* leftSpr = cocos2d::CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
-                leftSpr->setScale(0.7f);
+                auto* leftSpr = cocos2d::CCSprite::createWithSpriteFrameName("GJ_arrow_03_001.png");
+                if (!leftSpr) leftSpr = cocos2d::CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
+                leftSpr->setScale(0.65f);
                 auto* leftBtn = CCMenuItemSpriteExtra::create(leftSpr, this, menu_selector(IconChangerPopup::onPrevPage));
-                leftBtn->setPosition({-208.f, 0.f});
+                leftBtn->setPosition({-220.f, 0.f});
                 menu->addChild(leftBtn);
 
-                auto* rightSpr = cocos2d::CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
-                rightSpr->setScale(0.7f);
+                auto* rightSpr = cocos2d::CCSprite::createWithSpriteFrameName("GJ_arrow_03_001.png");
+                if (!rightSpr) rightSpr = cocos2d::CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
+                rightSpr->setScale(0.65f);
                 rightSpr->setFlipX(true);
                 auto* rightBtn = CCMenuItemSpriteExtra::create(rightSpr, this, menu_selector(IconChangerPopup::onNextPage));
-                rightBtn->setPosition({208.f, 0.f});
+                rightBtn->setPosition({220.f, 0.f});
                 menu->addChild(rightBtn);
+
+                auto* pageLbl = cocos2d::CCLabelBMFont::create(
+                    fmt::format("{}/{}", m_page + 1, totalPages).c_str(),
+                    "goldFont.fnt"
+                );
+                pageLbl->setScale(0.45f);
+                pageLbl->setPosition({214.f, -56.f});
+                m_contentContainer->addChild(pageLbl);
             }
 
             m_contentContainer->addChild(menu);
@@ -388,25 +460,18 @@ namespace eclipse::hacks::Player {
             auto* menu = cocos2d::CCMenu::create();
             menu->setPosition({0.f, 0.f});
 
-            // 107 GD colors (0..106) in 18 columns x 6 rows
             constexpr int totalColors = 107;
             constexpr int cols = 18;
             constexpr int rows = 6;
-            constexpr float cell = 21.f;
+            constexpr float cell = 20.5f;
             float startX = -cell * static_cast<float>(cols - 1) * 0.5f;
-            float startY = cell * static_cast<float>(rows - 1) * 0.5f + (target == 2 ? 8.f : 0.f);
+            float startY = cell * static_cast<float>(rows - 1) * 0.5f + (target == 2 ? 9.f : 0.f);
 
             for (int idx = 0; idx < totalColors; ++idx) {
                 int r = idx / cols;
                 int c = idx % cols;
 
-                auto* swatch = cocos2d::CCSprite::createWithSpriteFrameName("player_special_01_001.png");
-                if (!swatch) {
-                    swatch = cocos2d::CCSprite::create("square02_001.png");
-                }
-                swatch->setColor(gm->colorForIdx(idx));
-                swatch->setScale(0.55f);
-
+                auto* swatch = makeColorSwatch(gm->colorForIdx(idx), 17.5f);
                 auto* btn = CCMenuItemSpriteExtra::create(
                     swatch,
                     this,
@@ -419,7 +484,7 @@ namespace eclipse::hacks::Player {
 
                 if (idx == activeIdx) {
                     if (auto* sel = cocos2d::CCSprite::createWithSpriteFrameName("GJ_select_001.png")) {
-                        sel->setScale(0.48f);
+                        sel->setScale(0.46f);
                         sel->setPosition(pos);
                         m_contentContainer->addChild(sel, 5);
                     }
@@ -429,16 +494,16 @@ namespace eclipse::hacks::Player {
             if (target == 2) {
                 auto* glowLabel = cocos2d::CCLabelBMFont::create("Enable Glow", "bigFont.fnt");
                 glowLabel->setScale(0.4f);
-                glowLabel->setPosition({-22.f, -54.f});
+                glowLabel->setPosition({-22.f, -55.f});
                 m_contentContainer->addChild(glowLabel);
 
                 auto* toggler = CCMenuItemToggler::createWithStandardSprites(
                     this,
                     menu_selector(IconChangerPopup::onToggleGlow),
-                    0.65f
+                    0.62f
                 );
                 toggler->toggle(gm->getPlayerGlow());
-                toggler->setPosition({40.f, -54.f});
+                toggler->setPosition({40.f, -55.f});
                 menu->addChild(toggler);
             }
 
@@ -489,8 +554,91 @@ namespace eclipse::hacks::Player {
             m_contentContainer->addChild(menu);
         }
 
+        void buildWaveTrailTab() {
+            auto* gm = GameManager::get();
+            if (!gm) return;
+
+            auto* menu = cocos2d::CCMenu::create();
+            menu->setPosition({0.f, 0.f});
+
+            auto addToggle = [&](const char* label, bool value, float x, float y, cocos2d::SEL_MenuHandler sel) {
+                auto* toggler = CCMenuItemToggler::createWithStandardSprites(this, sel, 0.6f);
+                toggler->toggle(value);
+                toggler->setPosition({x, y});
+                menu->addChild(toggler);
+
+                auto* lbl = cocos2d::CCLabelBMFont::create(label, "bigFont.fnt");
+                lbl->setScale(0.38f);
+                lbl->setAnchorPoint({0.f, 0.5f});
+                lbl->setPosition({x + 16.f, y});
+                m_contentContainer->addChild(lbl);
+            };
+
+            addToggle("Solid Trail", config::get<bool>("player.solidwavetrail", false), -205.f, 44.f, menu_selector(IconChangerPopup::onToggleSolidWave));
+            addToggle("Custom Trail", config::get<bool>("player.customwavetrail", false), -85.f, 44.f, menu_selector(IconChangerPopup::onToggleCustomWave));
+            addToggle("Rainbow", config::get<bool>("player.customwavetrail.rainbow", false), 35.f, 44.f, menu_selector(IconChangerPopup::onToggleRainbowWave));
+            addToggle("Custom Color", config::get<bool>("player.customwavetrail.customcolor", false), 135.f, 44.f, menu_selector(IconChangerPopup::onToggleCustomWaveColor));
+
+            // Compact 18x3 color picker for Wave Trail color
+            constexpr int cols = 18;
+            constexpr int totalSwatches = 54;
+            constexpr float cell = 20.5f;
+            float startX = -cell * static_cast<float>(cols - 1) * 0.5f;
+            float startY = 8.f;
+
+            for (int idx = 0; idx < totalSwatches; ++idx) {
+                int r = idx / cols;
+                int c = idx % cols;
+                auto* swatch = makeColorSwatch(gm->colorForIdx(idx), 17.5f);
+                auto* btn = CCMenuItemSpriteExtra::create(
+                    swatch,
+                    this,
+                    menu_selector(IconChangerPopup::onSelectWaveTrailColor)
+                );
+                btn->setTag(idx);
+                btn->setPosition({startX + cell * static_cast<float>(c), startY - cell * static_cast<float>(r)});
+                menu->addChild(btn);
+            }
+
+            m_contentContainer->addChild(menu);
+        }
+
+        void onToggleSolidWave(cocos2d::CCObject*) {
+            config::set("player.solidwavetrail", !config::get<bool>("player.solidwavetrail", false));
+        }
+
+        void onToggleCustomWave(cocos2d::CCObject*) {
+            config::set("player.customwavetrail", !config::get<bool>("player.customwavetrail", false));
+            rebuildPreview();
+        }
+
+        void onToggleRainbowWave(cocos2d::CCObject*) {
+            bool next = !config::get<bool>("player.customwavetrail.rainbow", false);
+            config::set("player.customwavetrail.rainbow", next);
+            if (next) config::set("player.customwavetrail", true);
+            rebuildPreview();
+        }
+
+        void onToggleCustomWaveColor(cocos2d::CCObject*) {
+            bool next = !config::get<bool>("player.customwavetrail.customcolor", false);
+            config::set("player.customwavetrail.customcolor", next);
+            if (next) config::set("player.customwavetrail", true);
+            rebuildPreview();
+        }
+
+        void onSelectWaveTrailColor(cocos2d::CCObject* sender) {
+            auto* gm = GameManager::get();
+            if (!gm) return;
+            auto cc = gm->colorForIdx(sender->getTag());
+            config::set("player.customwavetrail", true);
+            config::set("player.customwavetrail.customcolor", true);
+            config::set("player.customwavetrail.color", gui::Color{cc.r / 255.f, cc.g / 255.f, cc.b / 255.f, 1.f});
+            rebuildAll();
+        }
+
         void onSelectMode(cocos2d::CCObject* sender) {
             m_selectedMode = static_cast<IconType>(sender->getTag());
+            m_tab = CustomizerTab::Icons;
             m_page = 0;
             rebuildAll();
         }
@@ -627,21 +775,26 @@ namespace eclipse::hacks::Player {
     REGISTER_HACK(PauseIconChanger)
 
     class $modify(PauseIconChangerHook, PauseLayer) {
-        ALL_DELEGATES_AND_SAFE_PRIO("player.pause-icon-changer")
-
         void onOpenIconChanger(cocos2d::CCObject*) {
-            IconChangerPopup::create()->show();
+            if (auto* popup = IconChangerPopup::create()) {
+                popup->show();
+            }
         }
 
         void customSetup() override {
             PauseLayer::customSetup();
 
+            if (!config::get<bool>("player.pause-icon-changer", true))
+                return;
+
             auto* logo = cocos2d::CCSprite::create("rawtrampis-icon.png"_spr);
             if (!logo) return;
 
+            geode::cocos::limitNodeSize(logo, {26.f, 26.f}, 1.f, 0.1f);
+
             auto* btnSprite = geode::CircleButtonSprite::create(
                 logo,
-                geode::CircleBaseColor::Green,
+                geode::CircleBaseColor::Gray,
                 geode::CircleBaseSize::MediumAlt
             );
 
