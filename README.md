@@ -1,4 +1,4 @@
-# RawTrampis Pro v5.0.0
+# RawTrampis Pro v5.0.2
 
 RawTrampis Pro is Trampis’s Geometry Dash 2.2081 / Geode 5.11.2 practice, gameplay, and interface toolkit. Now featuring the **MegaHack v9 Purple** theme, a minimalist geometric logo, expanded Bypass, Creator, Level, Player, Global, and Shortcut tools, a native pause-menu Icon Kit with live player updates, Noclip run details & death map, pitch-shuffling audio tools, standalone Frame Extrapolation, and automatic GitHub update checks.
 

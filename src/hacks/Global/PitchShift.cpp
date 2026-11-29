@@ -85,6 +85,36 @@ namespace eclipse::hacks::Global {
             updateStatusLabel();
         }
 
+        void bypassReverbOnControl(FMOD::ChannelControl* ctrl, bool bypass) {
+            if (!ctrl) return;
+            int numDsps = 0;
+            if (ctrl->getNumDSPs(&numDsps) != FMOD_OK) return;
+            for (int i = 0; i < numDsps; ++i) {
+                FMOD::DSP* dsp = nullptr;
+                if (ctrl->getDSP(i, &dsp) == FMOD_OK && dsp) {
+                    FMOD_DSP_TYPE type = FMOD_DSP_TYPE_UNKNOWN;
+                    if (dsp->getType(&type) == FMOD_OK && type == FMOD_DSP_TYPE_SFXREVERB) {
+                        dsp->setBypass(bypass);
+                    }
+                }
+            }
+        }
+
+        void applyNoReverb(FMODAudioEngine* fmod, bool enabled) {
+            if (!fmod) return;
+            if (enabled && fmod->m_reverbPreset != static_cast<FMODReverbPreset>(0)) {
+                fmod->updateReverb(static_cast<FMODReverbPreset>(0), true);
+            }
+            bypassReverbOnControl(fmod->m_backgroundMusicChannel, enabled);
+            bypassReverbOnControl(fmod->m_reverbChannel, enabled);
+            if (fmod->m_system) {
+                FMOD::ChannelGroup* masterGroup = nullptr;
+                if (fmod->m_system->getMasterChannelGroup(&masterGroup) == FMOD_OK) {
+                    bypassReverbOnControl(masterGroup, enabled);
+                }
+            }
+        }
+
         float pickRandomPitch() {
             float minP = static_cast<float>(config::get<double>("global.pitchshift.shuffle.min", 0.75));
             float maxP = static_cast<float>(config::get<double>("global.pitchshift.shuffle.max", 1.35));
@@ -114,6 +144,7 @@ namespace eclipse::hacks::Global {
             config::setIfEmpty("global.pitchshift.shuffle.interval", 0.75);
             config::setIfEmpty("global.pitchshift.shuffle.min", 0.75);
             config::setIfEmpty("global.pitchshift.shuffle.max", 1.35);
+            config::setIfEmpty("global.pitchshift.noreverb", false);
 
             tab->addFloatToggle("global.pitchshift", 0.5f, 2.f, "%.2f")
                ->valueCallback([](float val) {
@@ -149,6 +180,10 @@ namespace eclipse::hacks::Global {
                    options->addInputFloat("global.pitchshift.shuffle.interval", 0.1f, 5.f, "%.2fs");
                    options->addInputFloat("global.pitchshift.shuffle.min", 0.5f, 2.f, "%.2f");
                    options->addInputFloat("global.pitchshift.shuffle.max", 0.5f, 2.f, "%.2f");
+                   options->addToggle("global.pitchshift.noreverb")
+                          ->callback([](bool enabled) {
+                              applyNoReverb(FMODAudioEngine::sharedEngine(), enabled);
+                          });
                });
         }
 
@@ -167,8 +202,21 @@ namespace eclipse::hacks::Global {
     REGISTER_HACK(PitchShift)
 
     class $modify(PitchShiftFMODHook, FMODAudioEngine) {
+        void updateReverb(FMODReverbPreset preset, bool force) {
+            if (config::get<bool>("global.pitchshift.noreverb", false)) {
+                FMODAudioEngine::updateReverb(static_cast<FMODReverbPreset>(0), true);
+                applyNoReverb(this, true);
+                return;
+            }
+            FMODAudioEngine::updateReverb(preset, force);
+        }
+
         void update(float dt) override {
             FMODAudioEngine::update(dt);
+
+            if (config::get<bool>("global.pitchshift.noreverb", false)) {
+                applyNoReverb(this, true);
+            }
 
             if (!config::get<bool>("global.pitchshift.toggle", false)) {
                 if (g_pitchShifter) {

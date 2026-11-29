@@ -1,6 +1,29 @@
 # RawTrampis Pro — Release History
 
-This changelog records the project’s user-visible changes from v1.0.0 through v5.0.0. The headings use Geode-supported color tags so important fixes and updates are easy to scan.
+This changelog records the project’s user-visible changes from v1.0.0 through v5.0.2. The headings use Geode-supported color tags so important fixes and updates are easy to scan.
+
+## v5.0.2 — Duplicate ID Fix, Auto Deafen Fix, & End-Screen Alignment
+
+**Fixes ImGui duplicate-ID overlaps, fixes Auto Deafen keybind reading & hardware key simulation, places Noclip end-screen stats cleanly under Time, and updates `about.md` to a general mod overview.**
+
+### <c-40e34a>FIXED</c> UI Duplicates, Auto Deafen, & Noclip End-Screen
+- **Removed Duplicate Mods:** Removed duplicate `No Ghost Trail` (`NoGhostTrail.cpp`) and duplicate `Uncomplete Level` button, resolving the Dear ImGui conflicting-ID / overlapping-item error.
+- **Auto Deafen:** Fixed `level.autodeafen.key` config type (`KeybindProps` instead of `int`) and added hardware scan codes + modifier keys (`Ctrl`, `Shift`, `Alt`) to `SendInput` so Discord deafening triggers reliably.
+- **Remove Song Reverb:** Added `Remove Song Reverb` under Pitch Shift / Shuffle Pitches options, bypassing `FMOD_DSP_TYPE_SFXREVERB` and locking `FMODAudioEngine::updateReverb` off.
+- **Noclip End-Screen Placement:** Anchored `Attempts`, `Jumps`, `Time`, `Deaths`, and `Noclip %` from the natural `Attempts` position so `Deaths` and `Noclip %` sit cleanly under `Time`.
+- **General `about.md`:** Rewrote `about.md` as a general overview of RawTrampis Pro rather than update notes.
+
+---
+
+## v5.0.1 — Geode Description & Icon Kit Eye-Layer Fix
+
+**Updates the Geode mod page description (`about.md`) and fixes the Pause Menu Icon Kit removing secondary/eye layers when switching icons.**
+
+### <c-40e34a>FIXED</c> Geode Description & Icon Kit Secondary Layer
+- **Geode Mod Description:** Updated `about.md` so Geometry Dash's Geode mod page displays the full v5.0.1 feature description.
+- **Icon Kit Eye/Secondary Layer Fix:** Preloaded icon textures with `GameManager::loadIcon` before applying frames and applied player colors/glow after frame updates without calling `updatePlayerArt()`, preventing the secondary/eye layer from disappearing.
+
+---
 
 ## v5.0.0 — MegaHack v9 Theme, New Logo, & 30+ New Mods
 

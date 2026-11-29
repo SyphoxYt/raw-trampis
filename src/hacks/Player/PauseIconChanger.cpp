@@ -29,6 +29,46 @@ namespace eclipse::hacks::Player {
         void syncPlayerFromGameManager(PlayerObject* plr, GameManager* gm) {
             if (!plr || !gm) return;
 
+            if (plr->m_isShip) {
+                if (plr->m_isPlatformer) {
+                    int id = gm->getPlayerJetpack();
+                    gm->loadIcon(id, static_cast<int>(IconType::Jetpack), -1);
+                    plr->updatePlayerJetpackFrame(id);
+                } else {
+                    int id = gm->getPlayerShip();
+                    gm->loadIcon(id, static_cast<int>(IconType::Ship), -1);
+                    plr->updatePlayerShipFrame(id);
+                }
+            } else if (plr->m_isBall) {
+                int id = gm->getPlayerBall();
+                gm->loadIcon(id, static_cast<int>(IconType::Ball), -1);
+                plr->updatePlayerRollFrame(id);
+            } else if (plr->m_isBird) {
+                int id = gm->getPlayerBird();
+                gm->loadIcon(id, static_cast<int>(IconType::Ufo), -1);
+                plr->updatePlayerBirdFrame(id);
+            } else if (plr->m_isDart) {
+                int id = gm->getPlayerDart();
+                gm->loadIcon(id, static_cast<int>(IconType::Wave), -1);
+                plr->updatePlayerDartFrame(id);
+            } else if (plr->m_isRobot) {
+                int id = gm->getPlayerRobot();
+                gm->loadIcon(id, static_cast<int>(IconType::Robot), -1);
+                plr->updatePlayerRobotFrame(id);
+            } else if (plr->m_isSpider) {
+                int id = gm->getPlayerSpider();
+                gm->loadIcon(id, static_cast<int>(IconType::Spider), -1);
+                plr->updatePlayerSpiderFrame(id);
+            } else if (plr->m_isSwing) {
+                int id = gm->getPlayerSwing();
+                gm->loadIcon(id, static_cast<int>(IconType::Swing), -1);
+                plr->updatePlayerSwingFrame(id);
+            } else {
+                int id = gm->getPlayerFrame();
+                gm->loadIcon(id, static_cast<int>(IconType::Cube), -1);
+                plr->updatePlayerFrame(id);
+            }
+
             auto c1 = gm->colorForIdx(gm->getPlayerColor());
             auto c2 = gm->colorForIdx(gm->getPlayerColor2());
             auto glowCol = gm->colorForIdx(gm->getPlayerGlowColor());
@@ -41,30 +81,7 @@ namespace eclipse::hacks::Player {
             plr->setGlowColor(glowCol);
             plr->m_glowColor = glowCol;
             plr->m_playerStreak = gm->getPlayerStreak();
-
-            plr->updatePlayerFrame(gm->getPlayerFrame());
-            if (plr->m_isShip) {
-                if (plr->m_isPlatformer)
-                    plr->updatePlayerJetpackFrame(gm->getPlayerJetpack());
-                else
-                    plr->updatePlayerShipFrame(gm->getPlayerShip());
-            } else if (plr->m_isBall) {
-                plr->updatePlayerRollFrame(gm->getPlayerBall());
-            } else if (plr->m_isBird) {
-                plr->updatePlayerBirdFrame(gm->getPlayerBird());
-            } else if (plr->m_isDart) {
-                plr->updatePlayerDartFrame(gm->getPlayerDart());
-            } else if (plr->m_isRobot) {
-                plr->updatePlayerRobotFrame(gm->getPlayerRobot());
-            } else if (plr->m_isSpider) {
-                plr->updatePlayerSpiderFrame(gm->getPlayerSpider());
-            } else if (plr->m_isSwing) {
-                plr->updatePlayerSwingFrame(gm->getPlayerSwing());
-            }
-
-            plr->updateGlowColor();
             plr->updatePlayerGlow();
-            plr->updatePlayerArt();
         }
 
         void syncPlayLayerPlayers() {
@@ -223,7 +240,6 @@ namespace eclipse::hacks::Player {
                 }
                 plr->m_playerStreak = gm->getPlayerStreak();
             }
-            plr->updatePlayerArt();
             syncPlayLayerPlayers();
         }
     };
@@ -247,9 +263,8 @@ namespace eclipse::hacks::Player {
             } else if (m_colorMode == 2) {
                 plr->setGlowColor(col);
                 plr->m_glowColor = col;
-                plr->updateGlowColor();
+                plr->updatePlayerGlow();
             }
-            plr->updatePlayerArt();
         }
 
         void toggleGlow(cocos2d::CCObject* sender) {
@@ -259,7 +274,6 @@ namespace eclipse::hacks::Player {
 
             plr->m_hasGlow = static_cast<CCMenuItemToggler*>(sender)->isToggled();
             plr->updatePlayerGlow();
-            plr->updatePlayerArt();
         }
     };
 }

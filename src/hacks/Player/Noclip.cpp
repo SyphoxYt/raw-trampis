@@ -372,9 +372,9 @@ namespace eclipse::hacks::Player {
                 fields->m_origStep = (jumpsLabel && timeLabel)
                     ? std::max(20.f, std::abs(jumpsLabel->getPositionY() - timeLabel->getPositionY()))
                     : 24.f;
-                fields->m_origBottomY = (isPlatformer && pointsLabel)
-                    ? pointsLabel->getPositionY()
-                    : (timeLabel ? timeLabel->getPositionY() : winSize.height / 2.f - 18.f);
+                fields->m_origBottomY = attemptsLabel
+                    ? attemptsLabel->getPositionY()
+                    : (winSize.height / 2.f + 30.f);
                 fields->m_hasSavedOrig = true;
             }
 
@@ -384,12 +384,9 @@ namespace eclipse::hacks::Player {
             if (timeLabel) existingLabels.push_back(timeLabel);
             if (isPlatformer && pointsLabel) existingLabels.push_back(pointsLabel);
 
-            int extraLines = isPlatformer ? 1 : 2;
-            int totalLines = static_cast<int>(existingLabels.size()) + extraLines;
-            float targetScale = isPlatformer ? fields->m_origScale * 0.85f : fields->m_origScale * 0.76f;
-            float lineStep = isPlatformer ? std::max(18.f, fields->m_origStep * 0.84f) : std::max(17.f, fields->m_origStep * 0.78f);
-            float bottomY = fields->m_origBottomY + 6.f;
-            float topY = bottomY + lineStep * static_cast<float>(totalLines - 1);
+            float targetScale = isPlatformer ? fields->m_origScale * 0.88f : fields->m_origScale * 0.84f;
+            float lineStep = isPlatformer ? std::max(18.f, fields->m_origStep * 0.86f) : std::max(18.f, fields->m_origStep * 0.84f);
+            float topY = fields->m_origBottomY + 12.f;
 
             int lineIdx = 0;
             for (auto* lbl : existingLabels) {
