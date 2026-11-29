@@ -3,7 +3,7 @@
 #include <Geode/binding/CCMenuItemSpriteExtra.hpp>
 #include <Geode/binding/CCMenuItemToggler.hpp>
 #include <Geode/binding/GameManager.hpp>
-#include <Geode/binding/LevelInfoLayer.hpp>
+#include <Geode/binding/GJGarageLayer.hpp>
 #include <Geode/binding/PlayLayer.hpp>
 #include <Geode/binding/PlayerObject.hpp>
 #include <Geode/binding/SimplePlayer.hpp>
@@ -28,36 +28,48 @@ namespace eclipse::hacks::Player {
     }
 
     class $modify(PauseIconKitHook, PauseLayer) {
+        void onOpenGarage(cocos2d::CCObject*) {
+            if (auto* scene = GJGarageLayer::scene()) {
+                cocos2d::CCDirector::get()->pushScene(
+                    cocos2d::CCTransitionFade::create(0.5f, scene)
+                );
+            }
+        }
+
         void customSetup() override {
             PauseLayer::customSetup();
 
-            auto* gm = GameManager::get();
-            auto* cube = SimplePlayer::create(gm ? gm->getPlayerFrame() : 1);
-            if (!cube) return;
-
-            if (gm) {
-                cube->setColors(
-                    gm->colorForIdx(gm->getPlayerColor()),
-                    gm->colorForIdx(gm->getPlayerColor2())
-                );
-                if (gm->getPlayerGlow()) {
-                    cube->setGlowOutline(gm->colorForIdx(gm->getPlayerGlowColor()));
-                } else {
-                    cube->disableGlowOutline();
-                }
-            }
-            cube->setScale(0.75f);
-
             auto* btnSprite = geode::CircleButtonSprite::create(
-                cube,
+                nullptr,
                 geode::CircleBaseColor::Green,
                 geode::CircleBaseSize::MediumAlt
             );
+            if (!btnSprite) return;
+
+            // SimplePlayer has {0, 0} contentSize, so add it after CircleButtonSprite is created
+            // to avoid division-by-zero scaling to infinity (which turns the screen white).
+            auto* gm = GameManager::get();
+            if (auto* cube = SimplePlayer::create(gm ? gm->getPlayerFrame() : 1)) {
+                if (gm) {
+                    cube->setColors(
+                        gm->colorForIdx(gm->getPlayerColor()),
+                        gm->colorForIdx(gm->getPlayerColor2())
+                    );
+                    if (gm->getPlayerGlow()) {
+                        cube->setGlowOutline(gm->colorForIdx(gm->getPlayerGlowColor()));
+                    } else {
+                        cube->disableGlowOutline();
+                    }
+                }
+                cube->setScale(0.72f);
+                cube->setPosition(btnSprite->getContentSize() / 2.f);
+                btnSprite->addChild(cube, 1);
+            }
 
             auto* btn = CCMenuItemSpriteExtra::create(
                 btnSprite,
                 this,
-                menu_selector(LevelInfoLayer::onGarage)
+                menu_selector(PauseIconKitHook::onOpenGarage)
             );
             btn->setID("icon-kit-btn"_spr);
 

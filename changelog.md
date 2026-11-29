@@ -1,6 +1,15 @@
 # RawTrampis Pro — Release History
 
-This changelog records the project’s user-visible changes from v1.0.0 through v4.6.4. The headings use Geode-supported color tags so important fixes and updates are easy to scan.
+This changelog records the project’s user-visible changes from v1.0.0 through v4.6.5. The headings use Geode-supported color tags so important fixes and updates are easy to scan.
+
+## v4.6.5 — Pause Screen White-Screen Fix & Stability
+
+**Fixes the white-screen bug when pressing Escape in a level and ensures the Pause Menu Icon Kit button works reliably.**
+
+### <c-40e34a>FIXED</c> Pause Menu Icon Kit White-Screen Bug
+- **Pause Button Scaling Fix:** `SimplePlayer` has zero content size (`{0, 0}`), which caused `CircleButtonSprite` to scale it to infinity and turn the entire screen white upon opening `PauseLayer`. Added `SimplePlayer` after `CircleButtonSprite` creation at fixed scale `0.72f` and switched the button callback to `GJGarageLayer::scene()`.
+
+---
 
 ## v4.6.4 — Pause Icon Kit, Pitch Shifter Fix, & End-Screen Alignment
 
