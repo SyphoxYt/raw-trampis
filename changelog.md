@@ -1,8 +1,8 @@
 # RawTrampis Pro — Release History
 
-This changelog records the project’s user-visible changes from v1.0.0 through v4.6.3. The headings use Geode-supported color tags so important fixes and updates are easy to scan.
+This changelog records the project’s user-visible changes from v1.0.0 through v4.6.4. The headings use Geode-supported color tags so important fixes and updates are easy to scan.
 
-## v4.6.3 — Pause Icon Kit, Pitch Shifter Fix, & End-Screen Alignment
+## v4.6.4 — Pause Icon Kit, Pitch Shifter Fix, & End-Screen Alignment
 
 **Replaces the pause-menu icon changer with a native GD Icon Kit (green cube button) that updates icons and colors live, fixes Pitch Shift audio/channel attachment and adds Shuffle Modes, fixes Noclip EndLevelLayer overlap after animations, and ensures the auto-update popup appears immediately on startup.**
 
