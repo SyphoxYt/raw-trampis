@@ -8,10 +8,112 @@
 #include <modules/hack/hack.hpp>
 #include <modules/labels/variables.hpp>
 
+#include <Geode/modify/EndLevelLayer.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
+#include <Geode/ui/Popup.hpp>
+#include <Geode/ui/ScrollLayer.hpp>
+#include <algorithm>
+#include <vector>
 
 namespace eclipse::hacks::Player {
+    struct NoclipDeathInterval {
+        double start = 0.0;
+        double end = 0.0;
+    };
+
+    class NoclipDeathsPopup : public geode::Popup {
+    protected:
+        bool init(std::vector<NoclipDeathInterval> intervals) {
+            if (!Popup::init(360.f, 260.f, "GJ_square04.png"))
+                return false;
+
+            this->setID("noclip-deaths-popup"_spr);
+            this->setTitle("Noclip");
+
+            auto size = m_mainLayer->getContentSize();
+
+            // Progress bar showing where each noclip death occurred (0% - 100%)
+            constexpr float barW = 280.f;
+            constexpr float barH = 12.f;
+
+            auto barBorder = cocos2d::CCLayerColor::create({210, 210, 210, 255}, barW + 2.f, barH + 2.f);
+            barBorder->ignoreAnchorPointForPosition(false);
+            barBorder->setAnchorPoint({0.5f, 0.5f});
+            barBorder->setPosition({size.width / 2.f, size.height - 56.f});
+            m_mainLayer->addChild(barBorder);
+
+            auto barBg = cocos2d::CCLayerColor::create({120, 120, 120, 255}, barW, barH);
+            barBg->ignoreAnchorPointForPosition(false);
+            barBg->setAnchorPoint({0.5f, 0.5f});
+            barBg->setPosition({(barW + 2.f) / 2.f, (barH + 2.f) / 2.f});
+            barBorder->addChild(barBg);
+
+            for (auto const& interval : intervals) {
+                float startX = static_cast<float>(std::clamp(interval.start, 0.0, 100.0) / 100.0) * barW;
+                float endX = static_cast<float>(std::clamp(interval.end, 0.0, 100.0) / 100.0) * barW;
+                float markerW = std::max(1.5f, endX - startX);
+                if (startX + markerW > barW)
+                    startX = std::max(0.f, barW - markerW);
+
+                auto marker = cocos2d::CCLayerColor::create({220, 40, 40, 255}, markerW, barH);
+                marker->setPosition({startX, 0.f});
+                barBg->addChild(marker);
+            }
+
+            // Dark rounded container for the death percentage intervals
+            constexpr float boxW = 310.f;
+            constexpr float boxH = 165.f;
+            auto listBg = cocos2d::extension::CCScale9Sprite::create("square02_001.png");
+            listBg->setContentSize({boxW, boxH});
+            listBg->setOpacity(80);
+            listBg->setPosition({size.width / 2.f, 100.f});
+            m_mainLayer->addChild(listBg);
+
+            if (intervals.empty()) {
+                auto emptyLabel = cocos2d::CCLabelBMFont::create("No deaths!", "bigFont.fnt");
+                emptyLabel->setScale(0.6f);
+                emptyLabel->setPosition({boxW / 2.f, boxH / 2.f});
+                listBg->addChild(emptyLabel);
+                return true;
+            }
+
+            constexpr float scrollW = boxW - 10.f;
+            constexpr float scrollH = boxH - 10.f;
+            constexpr float rowHeight = 28.f;
+
+            auto scroll = geode::ScrollLayer::create({scrollW, scrollH});
+            scroll->setPosition({5.f, 5.f});
+            listBg->addChild(scroll);
+
+            float contentHeight = std::max(scrollH, static_cast<float>(intervals.size()) * rowHeight + 12.f);
+            scroll->m_contentLayer->setContentSize({scrollW, contentHeight});
+
+            for (size_t i = 0; i < intervals.size(); ++i) {
+                auto const& interval = intervals[i];
+                auto text = fmt::format("{:.2f}% - {:.2f}%", interval.start, interval.end);
+                auto label = cocos2d::CCLabelBMFont::create(text.c_str(), "bigFont.fnt");
+                label->setScale(0.6f);
+                float y = contentHeight - 18.f - static_cast<float>(i) * rowHeight;
+                label->setPosition({scrollW / 2.f, y});
+                scroll->m_contentLayer->addChild(label);
+            }
+
+            scroll->moveToTop();
+            return true;
+        }
+
+    public:
+        static NoclipDeathsPopup* create(std::vector<NoclipDeathInterval> intervals) {
+            auto ret = new NoclipDeathsPopup();
+            if (ret->init(std::move(intervals))) {
+                ret->autorelease();
+                return ret;
+            }
+            delete ret;
+            return nullptr;
+        }
+    };
     class $hack(Noclip) {
         void init() override {
             auto tab = gui::MenuTab::find("tab.player");
@@ -57,6 +159,7 @@ namespace eclipse::hacks::Player {
             float m_tintTimer = 0.f;
             float m_tintOpacity = 0.f;
             size_t m_deadFrames = 0;
+            std::vector<NoclipDeathInterval> m_deathIntervals;
         };
 
         ENABLE_SAFE_HOOKS_ALL()
@@ -159,13 +262,16 @@ namespace eclipse::hacks::Player {
             auto fields = m_fields.self();
             fields->m_wouldDie = false;
             fields->m_wouldDieFrame = false;
+            fields->m_deadLastFrame = false;
             fields->m_deadFrames = 0;
+            fields->m_deathIntervals.clear();
             if (fields->m_noclipTint != nullptr) {
                 fields->m_noclipTint->setOpacity(0);
                 fields->m_tintTimer = 0.F;
                 fields->m_tintOpacity = 0.f;
             }
             config::setTemp<int>("noclipDeaths", 0);
+            config::setTemp<double>("noclipAccuracy", 100.0);
         }
     };
 
@@ -183,11 +289,15 @@ namespace eclipse::hacks::Player {
             auto fields = pl->m_fields.self();
             if (fields->m_wouldDieFrame) {
                 fields->m_deadFrames++;
+                double pct = std::clamp<double>(pl->getCurrentPercent(), 0.0, 100.0);
                 if (!fields->m_deadLastFrame) {
+                    fields->m_deathIntervals.push_back({pct, pct});
                     auto deaths = config::getTemp<int>("noclipDeaths", 0);
                     config::setTemp<int>("noclipDeaths", deaths + 1);
                     if (config::get<bool>("player.noclip.deathlimit.toggle", false) && deaths + 1 >= config::get<int>("player.noclip.deathlimit", 0))
                         utils::get<PlayLayer>()->destroyPlayer(m_player1, nullptr);
+                } else if (!fields->m_deathIntervals.empty()) {
+                    fields->m_deathIntervals.back().end = pct;
                 }
             }
 
@@ -215,6 +325,91 @@ namespace eclipse::hacks::Player {
             this->processNoclipDeaths();
         }
         #endif
+    };
+
+    class $modify(NoClipELLHook, EndLevelLayer) {
+        struct Fields {
+            std::vector<NoclipDeathInterval> m_deathIntervals;
+        };
+
+        void onShowNoclipDeaths(cocos2d::CCObject*) {
+            NoclipDeathsPopup::create(m_fields->m_deathIntervals)->show();
+        }
+
+        void customSetup() override {
+            EndLevelLayer::customSetup();
+
+            if (!m_playLayer || !config::get<bool>("player.noclip", false))
+                return;
+
+            auto* pl = reinterpret_cast<NoClipPLHook*>(m_playLayer);
+            m_fields->m_deathIntervals = pl->m_fields.self()->m_deathIntervals;
+
+            int deaths = config::getTemp<int>("noclipDeaths", 0);
+            double accuracy = config::getTemp<double>("noclipAccuracy", 100.0);
+            bool isPlatformer = m_playLayer->m_level && m_playLayer->m_level->isPlatformer();
+
+            auto* attemptsLabel = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(m_mainLayer->getChildByID("attempts-label"));
+            auto* jumpsLabel = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(m_mainLayer->getChildByID("jumps-label"));
+            auto* timeLabel = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(m_mainLayer->getChildByID("time-label"));
+
+            if (!attemptsLabel || !jumpsLabel || !timeLabel) {
+                for (auto* child : geode::cocos::CCArrayExt<cocos2d::CCNode*>(m_mainLayer->getChildren())) {
+                    auto* lbl = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(child);
+                    if (!lbl) continue;
+                    std::string_view str = lbl->getString();
+                    if (!attemptsLabel && str.starts_with("Attempts:")) attemptsLabel = lbl;
+                    else if (!jumpsLabel && str.starts_with("Jumps:")) jumpsLabel = lbl;
+                    else if (!timeLabel && str.starts_with("Time:")) timeLabel = lbl;
+                }
+            }
+
+            float shiftY = isPlatformer ? 8.f : 14.f;
+            if (attemptsLabel) attemptsLabel->setPositionY(attemptsLabel->getPositionY() + shiftY);
+            if (jumpsLabel) jumpsLabel->setPositionY(jumpsLabel->getPositionY() + shiftY);
+            if (timeLabel) timeLabel->setPositionY(timeLabel->getPositionY() + shiftY);
+
+            auto winSize = cocos2d::CCDirector::get()->getWinSize();
+            float centerX = timeLabel ? timeLabel->getPositionX() : winSize.width / 2.f;
+            float baseY = timeLabel ? timeLabel->getPositionY() : winSize.height / 2.f - 10.f;
+            float labelScale = timeLabel ? timeLabel->getScale() : (attemptsLabel ? attemptsLabel->getScale() : 0.7f);
+            float lineStep = (jumpsLabel && timeLabel)
+                ? std::max(14.f, std::abs(jumpsLabel->getPositionY() - timeLabel->getPositionY()))
+                : 18.f;
+
+            auto* deathsLabel = cocos2d::CCLabelBMFont::create(
+                fmt::format("Deaths: {}", deaths).c_str(),
+                "goldFont.fnt"
+            );
+            deathsLabel->setID("noclip-deaths-label"_spr);
+            deathsLabel->setScale(labelScale);
+            deathsLabel->setPosition({centerX, baseY - lineStep});
+            m_mainLayer->addChild(deathsLabel);
+
+            if (!isPlatformer) {
+                auto* noclipLabel = cocos2d::CCLabelBMFont::create(
+                    fmt::format("Noclip: {:.2f}%", accuracy).c_str(),
+                    "goldFont.fnt"
+                );
+                noclipLabel->setScale(labelScale);
+
+                auto* noclipBtn = CCMenuItemSpriteExtra::create(
+                    noclipLabel,
+                    this,
+                    menu_selector(NoClipELLHook::onShowNoclipDeaths)
+                );
+                noclipBtn->setID("noclip-accuracy-btn"_spr);
+                noclipBtn->m_baseScale = 1.f;
+                noclipBtn->m_scaleMultiplier = 1.15f;
+
+                auto* menu = cocos2d::CCMenu::create();
+                menu->setID("noclip-stats-menu"_spr);
+                menu->setPosition({0.f, 0.f});
+                noclipBtn->setPosition({centerX, baseY - 2.f * lineStep});
+                menu->addChild(noclipBtn);
+                m_mainLayer->addChild(menu);
+            }
+        }
     };
 }
 

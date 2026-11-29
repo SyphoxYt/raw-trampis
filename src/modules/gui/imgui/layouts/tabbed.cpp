@@ -10,6 +10,7 @@ namespace eclipse::gui::imgui {
 
     void TabbedLayout::init() {
         m_windows.clear();
+        m_actions.clear();
         m_wasDraggingWindow = false;
 
         // Load tabs
@@ -58,10 +59,12 @@ namespace eclipse::gui::imgui {
                 ImGui::GetStyle().Alpha = 0.f;
                 ImGui::GetStyle().WindowShadowSize = 0.f;
                 for (auto &window: m_windows) {
-                    window.draw();
+                    window.draw(true);
                 }
                 // Load saved window states
                 {
+                    auto screenSize = ImGui::GetIO().DisplaySize;
+                    bool hasCorruptedPosition = false;
                     auto windowStates = config::get("windows", std::vector<matjson::Value>());
                     for (auto& windowState: windowStates) {
                         auto title = windowState["title"].as<std::string>().unwrapOrDefault();
@@ -70,7 +73,22 @@ namespace eclipse::gui::imgui {
                         });
                         if (window != m_windows.end()) {
                             window->applyJson(windowState);
+                            auto pos = window->getPosition();
+                            auto size = window->getSize();
+                            if (screenSize.x > 0.f && screenSize.y > 0.f &&
+                                (pos.x + size.x < 20.f || pos.y + size.y < 20.f ||
+                                 pos.x > screenSize.x - 20.f || pos.y > screenSize.y - 20.f)) {
+                                hasCorruptedPosition = true;
+                            }
+                            window->setDrawPosition(window->getPosition());
                         }
+                    }
+                    if (hasCorruptedPosition || m_needsInitialStack) {
+                        for (auto& [window, target] : getStackedPositions()) {
+                            window->setPosition(target);
+                            window->setDrawPosition(target);
+                        }
+                        m_needsInitialStack = false;
                     }
                 }
                 m_preloadStep = 1;
@@ -78,17 +96,31 @@ namespace eclipse::gui::imgui {
             case 1:
                 // Move windows outside the screen to prepare for animation
                 for (auto& window : m_windows) {
-                    window.draw();
+                    window.draw(true);
                     window.setDrawPosition(randomWindowPosition(window));
                 }
                 ImGui::GetStyle().Alpha = 1.f;
                 m_preloadStep = 2;
+
+                // If the menu was already toggled open during preload, start the
+                // open animation cleanly from the off-screen positions.
+                m_actions.clear();
+                if (Engine::get().isToggled() && config::get<bool>("menu.animateWindows", true)) {
+                    double duration = config::get("menu.animationDuration", 0.3);
+                    auto easingType = config::get("menu.animationEasingType", animation::Easing::Quadratic);
+                    auto easingMode = config::get("menu.animationEasingMode", animation::EasingMode::EaseInOut);
+                    auto easing = animation::getEasingFunction(easingType, easingMode);
+                    for (auto& window : m_windows) {
+                        m_actions.push_back(window.animateTo(window.getPosition(), duration, easing));
+                    }
+                }
                 return;
             default:
                 break;
         }
 
         // Run move actions
+        bool hadActions = !m_actions.empty();
         auto deltaTime = ImGui::GetIO().DeltaTime;
         for (auto const& action : m_actions)
             action->update(deltaTime);
@@ -102,7 +134,7 @@ namespace eclipse::gui::imgui {
 
         // Render windows
         for (auto& window : m_windows) {
-            window.draw();
+            window.draw(hadActions);
         }
 
         // Arrange panels once for a fresh layout. Re-stacking every frame makes
@@ -134,7 +166,7 @@ namespace eclipse::gui::imgui {
     void TabbedLayout::toggle(bool state) {
         m_canForceKeyboardFocus = state;
 
-        if (!state) {
+        if (!state && m_preloadStep >= 2) {
             // Save window states
             std::vector<matjson::Value> windowStates;
             for (auto& window : m_windows) {
@@ -142,6 +174,10 @@ namespace eclipse::gui::imgui {
             }
             config::set("windows", windowStates);
         }
+
+        // Cancel any in-flight open/close animations so rapid toggling doesn't
+        // leave competing MoveActions mutating m_drawPosition simultaneously.
+        m_actions.clear();
 
         if (config::get<bool>("menu.animateWindows", true)) {
             double duration = config::get("menu.animationDuration", 0.3);
@@ -152,6 +188,11 @@ namespace eclipse::gui::imgui {
             for (auto& window : m_windows) {
                 auto target = state ? window.getPosition() : randomWindowPosition(window);
                 m_actions.push_back(window.animateTo(target, duration, easing));
+            }
+        } else {
+            for (auto& window : m_windows) {
+                window.setDrawPosition(window.getPosition());
+                window.restorePositionOnNextDraw();
             }
         }
     }
@@ -230,8 +271,8 @@ namespace eclipse::gui::imgui {
         auto columnCount = firstColumnLock ? columns - 1 : columns;
         std::vector<float> heights(columnCount, margin);
         for (auto& window : m_windows) {
-            // Skip built-in windows
-            if (std::ranges::find(BuiltInWindows, window.getTitle()) != BuiltInWindows.end())
+            // Skip built-in windows when they are locked to the first column
+            if (firstColumnLock && std::ranges::find(BuiltInWindows, window.getTitle()) != BuiltInWindows.end())
                 continue;
 
             // Find the column with the smallest height

@@ -135,7 +135,7 @@ namespace eclipse::gui::imgui {
                     auto currentLabel = fmt::format("Current: {}", current);
                     ImGui::MenuItem(currentLabel.c_str(), nullptr, false, false);
                     if (ImGui::MenuItem("Change Keybind...")) {
-                        s_pendingKeybindCapture = std::string(id);
+                        s_pendingKeybindCapture = settingKey;
                         auto emptyKey = keybinds::KeybindProps(keybinds::Keys::None);
                         config::set<keybinds::KeybindProps>(settingKey, emptyKey);
                         keybindRef.setKey(emptyKey);
@@ -145,7 +145,7 @@ namespace eclipse::gui::imgui {
                     }
                 } else if (ImGui::MenuItem(i18n::get("keybinds.add").data())) {
                     keybinds->setKeybindState(id, true);
-                    s_pendingKeybindCapture = std::string(id);
+                    s_pendingKeybindCapture = settingKey;
                 }
             }
             ImGui::PopStyleColor();
@@ -632,6 +632,11 @@ namespace eclipse::gui::imgui {
         }
         if (changed) ImGui::OpenPopup(popupName.c_str());
 
+        static std::string activeKeybindId;
+        static keybinds::KeybindProps capturedKey;
+        static bool hasCaptured = false;
+        static bool listenerRegistered = false;
+
         if (ImGui::BeginPopup(popupName.c_str())) {
             ImGuiCocos::get().setInputMode(ImGuiCocos::InputMode::Blocking);
             ImGui::Text("Current: %s", keyName.c_str());
@@ -641,41 +646,60 @@ namespace eclipse::gui::imgui {
 
             ImGui::Text("%s", i18n::get("keybinds.press-esc").c_str());
 
-            static std::string activeKeybindId;
-            static keybinds::KeybindProps releasedKey;
-            static bool listenerRegistered = false;
-
             if (!listenerRegistered) {
                 listenerRegistered = true;
                 keybinds::Manager::get()->registerGlobalListener([](keybinds::KeyEvent event) {
                     if (activeKeybindId.empty()) return false;
                     if (event.props.key == keybinds::Keys::MouseLeft) return false; // ignore mouse clicks
-                    if (!event.down) {
-                        releasedKey = event.props;
+                    if (event.props.key == keybinds::Keys::Escape) return true;
+
+                    auto k = event.props.key;
+                    bool isModifier = k == keybinds::Keys::LeftShift || k == keybinds::Keys::RightShift ||
+                                      k == keybinds::Keys::LeftControl || k == keybinds::Keys::RightControl ||
+                                      k == keybinds::Keys::LeftAlt || k == keybinds::Keys::RightAlt ||
+                                      k == keybinds::Keys::LeftSuper || k == keybinds::Keys::RightSuper;
+
+                    if (event.down && !isModifier) {
+                        capturedKey = event.props;
+                        hasCaptured = true;
+                    } else if (!event.down && isModifier && !hasCaptured) {
+                        capturedKey = event.props;
+                        hasCaptured = true;
                     }
 
                     return true;
                 });
             }
 
-            activeKeybindId = keybind->getId();
+            if (activeKeybindId != keybind->getId()) {
+                activeKeybindId = keybind->getId();
+                capturedKey = {};
+                hasCaptured = false;
+            }
 
             if (keybinds::isKeyDown(keybinds::Keys::Escape)) {
                 ImGui::CloseCurrentPopup();
                 activeKeybindId.clear();
-                releasedKey = {};
-            } else if (releasedKey.key != keybinds::Keys::None) {
-                config::set<keybinds::KeybindProps>(keybind->getId(), releasedKey);
-                keybind->triggerCallback(releasedKey);
+                capturedKey = {};
+                hasCaptured = false;
+            } else if (hasCaptured && capturedKey.key != keybinds::Keys::None) {
+                config::set<keybinds::KeybindProps>(keybind->getId(), capturedKey);
+                keybind->triggerCallback(capturedKey);
                 recentlySetId = keybind->getId();
-                recentlySetName = keybinds::keyToString(releasedKey);
+                recentlySetName = keybinds::keyToString(capturedKey);
                 recentlySetAt = ImGui::GetTime();
                 ImGui::CloseCurrentPopup();
-                releasedKey = {};
+                capturedKey = {};
+                hasCaptured = false;
                 activeKeybindId.clear();
             }
 
             ImGui::EndPopup();
+        } else if (activeKeybindId == keybind->getId()) {
+            // Popup was closed externally (e.g., clicking outside); release input capture
+            activeKeybindId.clear();
+            capturedKey = {};
+            hasCaptured = false;
         }
 
         if (recentlySetId == keybind->getId() && ImGui::GetTime() - recentlySetAt < 2.0) {

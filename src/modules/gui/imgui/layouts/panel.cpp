@@ -114,7 +114,10 @@ namespace eclipse::gui::imgui {
         ImGui::BeginChild("modules-wrapper", ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetContentRegionAvail().y), false);
         ImGui::PopStyleColor();
 
-        m_tabs[m_selectedTab].draw();
+        if (!m_tabs.empty()) {
+            if (m_selectedTab >= static_cast<int>(m_tabs.size())) m_selectedTab = 0;
+            m_tabs[m_selectedTab].draw();
+        }
 
         ImGui::EndChild();
 

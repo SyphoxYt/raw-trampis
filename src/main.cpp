@@ -19,6 +19,7 @@
 
 #include <modules/i18n/DownloadPopup.hpp>
 #include <modules/i18n/translations.hpp>
+#include <modules/updater/updater.hpp>
 
 #include <modules/gui/components/button.hpp>
 #include <modules/gui/components/color.hpp>
@@ -87,7 +88,10 @@ class $modify(EclipseButtonMLHook, MenuLayer) {
         // }
         // #endif
 
-        if (s_isInitialized) return true;
+        if (s_isInitialized) {
+            updater::checkForUpdates();
+            return true;
+        }
 
         // Compile blur shader
         gui::blur::init();
@@ -108,6 +112,7 @@ class $modify(EclipseButtonMLHook, MenuLayer) {
         hack::lateInitializeHacks();
 
         s_isInitialized = true;
+        updater::checkForUpdates();
 
         return true;
     }

@@ -16,15 +16,32 @@ namespace eclipse::gui::imgui {
         m_isOpen = true;
     }
 
-    void Window::draw() {
-        if (!isOnScreen())
+    void Window::draw(bool isAnimating) {
+        auto screenSize = ImGui::GetIO().DisplaySize;
+
+        // Self-heal if a window's saved resting position ended up off-screen
+        // (e.g., from an earlier bug or resolution change).
+        if (!isAnimating && Engine::get().isToggled() && screenSize.x > 0.f && screenSize.y > 0.f) {
+            constexpr float minVisible = 20.f;
+            bool offScreen = m_position.x + m_size.x < minVisible ||
+                             m_position.y + m_size.y < minVisible ||
+                             m_position.x > screenSize.x - minVisible ||
+                             m_position.y > screenSize.y - minVisible;
+            if (offScreen) {
+                m_position.x = std::clamp(m_position.x, 0.f, std::max(0.f, screenSize.x - m_size.x));
+                m_position.y = std::clamp(m_position.y, 0.f, std::max(0.f, screenSize.y - m_size.y));
+                m_drawPosition = m_position;
+                m_restorePosition = true;
+            }
+        }
+
+        if (!m_restorePosition && !isOnScreen())
             return;
 
         auto tm = ThemeManager::get();
         auto scale = tm->getGlobalScale();
 
         // Calculate distance to the bottom to make window fit the screen
-        auto screenSize = ImGui::GetIO().DisplaySize;
         auto maxSizeH = MAX_SIZE.y * scale;
         auto bottomMargin = tm->getWindowMargin();
         if (m_position.y + m_size.y > screenSize.y - bottomMargin - 1) // -1 to prevent flickering
@@ -32,11 +49,11 @@ namespace eclipse::gui::imgui {
 
         ImGui::SetNextWindowSizeConstraints({MIN_SIZE.x * scale, MIN_SIZE.y * scale},
                                             {MAX_SIZE.x * scale, maxSizeH});
-        // Apply positions only while an animation is in flight. Forcing a
-        // position every frame overrides ImGui's own title-bar drag handling.
-        auto dx = m_drawPosition.x - m_position.x;
-        auto dy = m_drawPosition.y - m_position.y;
-        if (m_restorePosition || std::abs(dx) > 0.5f || std::abs(dy) > 0.5f)
+
+        // Apply positions while animating, closing, or restoring. Forcing a
+        // position every frame in steady state overrides ImGui's title-bar drag.
+        bool forcePosition = isAnimating || m_restorePosition || m_wasAnimating || !Engine::get().isToggled();
+        if (forcePosition)
             ImGui::SetNextWindowPos(m_drawPosition, ImGuiCond_Always);
         ImGui::SetNextWindowCollapsed(!m_isOpen, ImGuiCond_Always);
 
@@ -47,17 +64,20 @@ namespace eclipse::gui::imgui {
             m_drawCallback();
         }
 
-        // Persist actual ImGui movement (including a drag that continues just
-        // outside the window) and keep animation state synchronized.
-        auto actualPosition = ImGui::GetWindowPos();
-        auto movedX = actualPosition.x - m_drawPosition.x;
-        auto movedY = actualPosition.y - m_drawPosition.y;
-        bool movedByUser = std::abs(movedX) > 0.5f || std::abs(movedY) > 0.5f;
-        if (movedByUser) {
-            m_position = actualPosition;
-            m_drawPosition = actualPosition;
-            config::setTemp("draggingWindow", true);
+        // Only record user drag when the menu is open, settled, and not animating,
+        // so in-flight or closing animations never overwrite m_position.
+        if (!forcePosition) {
+            auto actualPosition = ImGui::GetWindowPos();
+            auto movedX = actualPosition.x - m_position.x;
+            auto movedY = actualPosition.y - m_position.y;
+            bool movedByUser = std::abs(movedX) > 0.5f || std::abs(movedY) > 0.5f;
+            if (movedByUser) {
+                m_position = actualPosition;
+                m_drawPosition = actualPosition;
+                config::setTemp("draggingWindow", true);
+            }
         }
+        m_wasAnimating = isAnimating;
 
         m_size = ImGui::GetWindowSize();
         m_isOpen = !ImGui::IsWindowCollapsed();
@@ -71,10 +91,10 @@ namespace eclipse::gui::imgui {
 
     bool Window::isOnScreen() const {
         ImVec2 screenSize = ImGui::GetIO().DisplaySize;
-        return m_position.x + m_size.x >= 0 &&
-               m_position.y + m_size.y >= 0 &&
-               m_position.x < screenSize.x &&
-               m_position.y < screenSize.y;
+        return m_drawPosition.x + m_size.x >= 0 &&
+               m_drawPosition.y + m_size.y >= 0 &&
+               m_drawPosition.x < screenSize.x &&
+               m_drawPosition.y < screenSize.y;
     }
 
     std::string const& Window::getTitle() const { return m_title; }

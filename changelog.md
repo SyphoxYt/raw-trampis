@@ -1,6 +1,24 @@
 # RawTrampis Pro — Release History
 
-This changelog records the project’s user-visible changes from v1.0.0 through v4.6.0. The headings use Geode-supported color tags so important fixes and updates are easy to scan.
+This changelog records the project’s user-visible changes from v1.0.0 through v4.6.1. The headings use Geode-supported color tags so important fixes and updates are easy to scan.
+
+## v4.6.1 — Bug fixes, Noclip run details, themes, and auto-updater
+
+**A major stability and feature update fixing menu/keybind issues, adding Noclip EndLevelLayer stats, Frame Extrapolation, new Level toggles, MegaHack themes, and automatic updates.**
+
+### <c-40e34a>FIXED</c> Menu positioning & keybinds
+- Fixed the Tabbed menu spawning in random or off-screen positions when closing, reopening, or spamming the menu toggle, and auto-healed previously corrupted window positions.
+- Fixed keybind capture so modifier combinations (`Ctrl+Key`, `Shift+Key`, `Alt+Key`), context-menu `"Change Keybind..."`, and external popup dismissal work reliably without locking inputs.
+- Fixed Noclip `resetLevel()` state leakage (`m_deadLastFrame` and `noclipAccuracy`) and `PanelLayout` tab index bounds safety.
+
+### <c-4aa3df>ADDED</c> Gameplay, themes, and updater
+- **Noclip End-Screen Stats & Death Map:** Shows `Deaths` and clickable `Noclip: XX.XX%` on the Level Complete screen (matching native label scaling), opening a `Noclip` popup with a death-marker progress bar and `start% - end%` interval list.
+- **Frame Extrapolation:** Added under Physics Bypass in Global for smoother visual movement between physics ticks without altering hitboxes.
+- **No Pulse & No Orb Ring:** Added under the Level tab alongside the other `No ...` options.
+- **MegaHack Themes:** Added MegaHack Blue, MegaHack Red, MegaHack Purple, MegaHack Orange, MegaHack Pink, and MegaHack Cyan.
+- **Auto-Updater:** Automatically checks GitHub Releases for newer versions, prompts to download and install, and notifies you to restart the game when ready.
+
+---
 
 ## v4.6.0 — Theme switching and layout persistence
 

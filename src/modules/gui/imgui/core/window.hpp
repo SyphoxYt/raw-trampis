@@ -26,7 +26,7 @@ namespace eclipse::gui::imgui {
         Window(std::string title, Function<void()>&& onDraw);
 
         /// @brief Draw the window
-        void draw();
+        void draw(bool isAnimating = false);
 
         /// @brief Check whether the window is opened
         /// @return True if the window is opened
@@ -76,6 +76,7 @@ namespace eclipse::gui::imgui {
 
         bool m_isOpen;       // Whether the window is collapsed or not
         bool m_restorePosition = false;
+        bool m_wasAnimating = false;
     };
 }
 

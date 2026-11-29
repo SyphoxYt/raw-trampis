@@ -239,6 +239,7 @@ namespace eclipse::keybinds {
                                     if (key == Keys::None) {
                                         config::erase(fmt::format("keybind.{}.active", idStr));
                                         keybindRef.setInitialized(false);
+                                        s_keybindComponents.erase(idStr);
                                         gui::Engine::queueAfterDrawing(
                                             [tab, keybindComponent] {
                                                 tab->removeComponent(keybindComponent);
@@ -257,8 +258,9 @@ namespace eclipse::keybinds {
                             config::erase(fmt::format("keybind.{}.key", idStr));
 
                             // Remove the keybind from the GUI
-                            if (auto keybindComponent = s_keybindComponents[idStr]; keybindComponent) {
-                                tab->removeComponent(keybindComponent);
+                            if (auto it = s_keybindComponents.find(idStr); it != s_keybindComponents.end()) {
+                                if (it->second) tab->removeComponent(it->second);
+                                s_keybindComponents.erase(it);
                             }
                         }
 
