@@ -42,7 +42,7 @@ namespace eclipse::hacks::Player {
             auto* btnSprite = geode::CircleButtonSprite::create(
                 nullptr,
                 geode::CircleBaseColor::Green,
-                geode::CircleBaseSize::MediumAlt
+                geode::CircleBaseSize::Small
             );
             if (!btnSprite) return;
 
@@ -61,7 +61,7 @@ namespace eclipse::hacks::Player {
                         cube->disableGlowOutline();
                     }
                 }
-                cube->setScale(0.72f);
+                cube->setScale(0.55f);
                 cube->setPosition(btnSprite->getContentSize() / 2.f);
                 btnSprite->addChild(cube, 1);
             }
@@ -103,10 +103,21 @@ namespace eclipse::hacks::Player {
         bool init() override {
             auto pre = GameManager::get()->m_sceneEnum;
             bool ret = GJGarageLayer::init();
-            if (utils::get<PlayLayer>()) {
+            if (PlayLayer::get()) {
                 GameManager::get()->m_sceneEnum = pre;
             }
             return ret;
+        }
+
+        void onBack(cocos2d::CCObject* sender) {
+            if (PlayLayer::get()) {
+                cocos2d::CCDirector::get()->popSceneWithTransition(
+                    0.5f,
+                    cocos2d::PopTransition::kPopTransitionFade
+                );
+                return;
+            }
+            GJGarageLayer::onBack(sender);
         }
 
         void onSelect(cocos2d::CCObject* sender) {
@@ -114,7 +125,7 @@ namespace eclipse::hacks::Player {
             if (!sender) return;
 
             int id = sender->getTag();
-            auto* pl = utils::get<PlayLayer>();
+            auto* pl = PlayLayer::get();
             auto* plr = getTargetPlayer(pl);
             if (!plr) return;
 
@@ -165,7 +176,7 @@ namespace eclipse::hacks::Player {
             if (!sender) return;
 
             auto* gm = GameManager::get();
-            auto* plr = getTargetPlayer(utils::get<PlayLayer>());
+            auto* plr = getTargetPlayer(PlayLayer::get());
             if (!gm || !plr) return;
 
             auto col = gm->colorForIdx(sender->getTag());
@@ -185,7 +196,7 @@ namespace eclipse::hacks::Player {
 
         void toggleGlow(cocos2d::CCObject* sender) {
             CharacterColorPage::toggleGlow(sender);
-            auto* plr = getTargetPlayer(utils::get<PlayLayer>());
+            auto* plr = getTargetPlayer(PlayLayer::get());
             if (!plr || !sender) return;
 
             plr->m_hasGlow = static_cast<CCMenuItemToggler*>(sender)->isToggled();

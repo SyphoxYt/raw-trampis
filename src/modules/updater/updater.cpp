@@ -199,16 +199,18 @@ namespace eclipse::updater {
             auto info = std::move(*s_pendingUpdate);
             s_pendingUpdate.reset();
 
+            auto message = fmt::format(
+                "A new version of <cl>RawTrampis</c> is available!\n\n"
+                "Installed: <cy>{}</c>\n"
+                "Latest: <cg>{}</c>\n\n"
+                "Download and install now?",
+                info.currentVer,
+                info.latestVer
+            );
+
             geode::createQuickPopup(
                 "New Version Available",
-                fmt::format(
-                    "A new version of <cl>RawTrampis</c> is available!\n\n"
-                    "Installed: <cy>{}</c>\n"
-                    "Latest: <cg>{}</c>\n\n"
-                    "Download and install now?",
-                    info.currentVer,
-                    info.latestVer
-                ),
+                message,
                 "Later",
                 "Update",
                 [downloadUrl = std::move(info.downloadUrl), tag = std::move(info.latestVer)](auto*, bool update) {

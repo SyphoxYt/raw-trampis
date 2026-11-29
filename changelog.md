@@ -1,6 +1,17 @@
 # RawTrampis Pro — Release History
 
-This changelog records the project’s user-visible changes from v1.0.0 through v4.6.5. The headings use Geode-supported color tags so important fixes and updates are easy to scan.
+This changelog records the project’s user-visible changes from v1.0.0 through v4.6.51. The headings use Geode-supported color tags so important fixes and updates are easy to scan.
+
+## v4.6.51 — Icon Kit Stay-in-Level, Button Size, & Updater Version Text Fix
+
+**Fixes returning from the Pause Menu Icon Kit without kicking you from the level, keeps Pause Menu button sizes uniform, and fixes the blank Latest version text in the auto-updater popup.**
+
+### <c-40e34a>FIXED</c> Icon Kit & Auto-Updater Bugs
+- **Stay in Level on Icon Kit Exit:** Hooked `GJGarageLayer::onBack` and switched to `PlayLayer::get()` so exiting the Icon Kit pops cleanly back to the paused level instead of returning to the main menu.
+- **Uniform Pause Button Size:** Sized the green cube Icon Kit button with `CircleBaseSize::Small` so `left-button-menu` keeps all pause buttons the exact same size.
+- **Auto-Updater Latest Version Text:** Fixed argument evaluation order (`std::move(info.latestVer)` emptying `Latest:` before `fmt::format`) so both Installed and Latest versions always display.
+
+---
 
 ## v4.6.5 — Pause Screen White-Screen Fix & Stability
 
