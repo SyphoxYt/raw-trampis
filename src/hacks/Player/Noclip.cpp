@@ -330,23 +330,21 @@ namespace eclipse::hacks::Player {
     class $modify(NoClipELLHook, EndLevelLayer) {
         struct Fields {
             std::vector<NoclipDeathInterval> m_deathIntervals;
+            cocos2d::CCLabelBMFont* m_deathsLabel = nullptr;
+            CCMenuItemSpriteExtra* m_noclipBtn = nullptr;
+            bool m_hasSavedOrig = false;
+            float m_origBottomY = 0.f;
+            float m_origStep = 24.f;
+            float m_origScale = 0.75f;
         };
 
         void onShowNoclipDeaths(cocos2d::CCObject*) {
             NoclipDeathsPopup::create(m_fields->m_deathIntervals)->show();
         }
 
-        void customSetup() override {
-            EndLevelLayer::customSetup();
-
-            if (!m_playLayer || !config::get<bool>("player.noclip", false))
-                return;
-
-            auto* pl = reinterpret_cast<NoClipPLHook*>(m_playLayer);
-            m_fields->m_deathIntervals = pl->m_fields.self()->m_deathIntervals;
-
-            int deaths = config::getTemp<int>("noclipDeaths", 0);
-            double accuracy = config::getTemp<double>("noclipAccuracy", 100.0);
+        void applyStatsLayout() {
+            if (!m_playLayer || !m_mainLayer) return;
+            auto fields = m_fields.self();
             bool isPlatformer = m_playLayer->m_level && m_playLayer->m_level->isPlatformer();
 
             auto* attemptsLabel = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(m_mainLayer->getChildByID("attempts-label"));
@@ -368,16 +366,17 @@ namespace eclipse::hacks::Player {
 
             auto winSize = cocos2d::CCDirector::get()->getWinSize();
             float centerX = timeLabel ? timeLabel->getPositionX() : winSize.width / 2.f;
-            float origScale = timeLabel ? timeLabel->getScale() : (attemptsLabel ? attemptsLabel->getScale() : 0.75f);
-            float origStep = (jumpsLabel && timeLabel)
-                ? std::max(18.f, std::abs(jumpsLabel->getPositionY() - timeLabel->getPositionY()))
-                : 24.f;
 
-            // Anchor the bottom of our stat block slightly above the original lowest stat label
-            // so extra labels below (e.g. StartPos %, coins, verification notice) never overlap.
-            float origBottomY = (isPlatformer && pointsLabel)
-                ? pointsLabel->getPositionY()
-                : (timeLabel ? timeLabel->getPositionY() : winSize.height / 2.f - 18.f);
+            if (!fields->m_hasSavedOrig) {
+                fields->m_origScale = timeLabel ? timeLabel->getScale() : (attemptsLabel ? attemptsLabel->getScale() : 0.75f);
+                fields->m_origStep = (jumpsLabel && timeLabel)
+                    ? std::max(20.f, std::abs(jumpsLabel->getPositionY() - timeLabel->getPositionY()))
+                    : 24.f;
+                fields->m_origBottomY = (isPlatformer && pointsLabel)
+                    ? pointsLabel->getPositionY()
+                    : (timeLabel ? timeLabel->getPositionY() : winSize.height / 2.f - 18.f);
+                fields->m_hasSavedOrig = true;
+            }
 
             std::vector<cocos2d::CCLabelBMFont*> existingLabels;
             if (attemptsLabel) existingLabels.push_back(attemptsLabel);
@@ -387,25 +386,51 @@ namespace eclipse::hacks::Player {
 
             int extraLines = isPlatformer ? 1 : 2;
             int totalLines = static_cast<int>(existingLabels.size()) + extraLines;
-            float targetScale = isPlatformer ? origScale * 0.88f : origScale * 0.80f;
-            float lineStep = isPlatformer ? std::max(17.f, origStep * 0.84f) : std::max(16.f, origStep * 0.78f);
-            float bottomY = origBottomY + 6.f;
+            float targetScale = isPlatformer ? fields->m_origScale * 0.85f : fields->m_origScale * 0.76f;
+            float lineStep = isPlatformer ? std::max(18.f, fields->m_origStep * 0.84f) : std::max(17.f, fields->m_origStep * 0.78f);
+            float bottomY = fields->m_origBottomY + 6.f;
             float topY = bottomY + lineStep * static_cast<float>(totalLines - 1);
 
             int lineIdx = 0;
             for (auto* lbl : existingLabels) {
+                lbl->stopAllActions();
+                lbl->setOpacity(255);
                 lbl->setScale(targetScale);
                 lbl->setPosition({centerX, topY - lineStep * lineIdx++});
             }
 
-            auto* deathsLabel = cocos2d::CCLabelBMFont::create(
+            if (fields->m_deathsLabel) {
+                fields->m_deathsLabel->setScale(targetScale);
+                fields->m_deathsLabel->setPosition({centerX, topY - lineStep * lineIdx++});
+            }
+
+            if (fields->m_noclipBtn) {
+                fields->m_noclipBtn->setScale(targetScale);
+                fields->m_noclipBtn->m_baseScale = targetScale;
+                fields->m_noclipBtn->setPosition({centerX, topY - lineStep * lineIdx++});
+            }
+        }
+
+        void customSetup() override {
+            EndLevelLayer::customSetup();
+
+            if (!m_playLayer || !config::get<bool>("player.noclip", false))
+                return;
+
+            auto fields = m_fields.self();
+            auto* pl = reinterpret_cast<NoClipPLHook*>(m_playLayer);
+            fields->m_deathIntervals = pl->m_fields.self()->m_deathIntervals;
+
+            int deaths = config::getTemp<int>("noclipDeaths", 0);
+            double accuracy = config::getTemp<double>("noclipAccuracy", 100.0);
+            bool isPlatformer = m_playLayer->m_level && m_playLayer->m_level->isPlatformer();
+
+            fields->m_deathsLabel = cocos2d::CCLabelBMFont::create(
                 fmt::format("Deaths: {}", deaths).c_str(),
                 "goldFont.fnt"
             );
-            deathsLabel->setID("noclip-deaths-label"_spr);
-            deathsLabel->setScale(targetScale);
-            deathsLabel->setPosition({centerX, topY - lineStep * lineIdx++});
-            m_mainLayer->addChild(deathsLabel);
+            fields->m_deathsLabel->setID("noclip-deaths-label"_spr);
+            m_mainLayer->addChild(fields->m_deathsLabel);
 
             if (!isPlatformer) {
                 auto* noclipLabel = cocos2d::CCLabelBMFont::create(
@@ -413,22 +438,28 @@ namespace eclipse::hacks::Player {
                     "goldFont.fnt"
                 );
 
-                auto* noclipBtn = CCMenuItemSpriteExtra::create(
+                fields->m_noclipBtn = CCMenuItemSpriteExtra::create(
                     noclipLabel,
                     this,
                     menu_selector(NoClipELLHook::onShowNoclipDeaths)
                 );
-                noclipBtn->setID("noclip-accuracy-btn"_spr);
-                noclipBtn->setScale(targetScale);
-                noclipBtn->m_baseScale = targetScale;
-                noclipBtn->m_scaleMultiplier = 1.15f;
+                fields->m_noclipBtn->setID("noclip-accuracy-btn"_spr);
+                fields->m_noclipBtn->m_scaleMultiplier = 1.15f;
 
                 auto* menu = cocos2d::CCMenu::create();
                 menu->setID("noclip-stats-menu"_spr);
                 menu->setPosition({0.f, 0.f});
-                noclipBtn->setPosition({centerX, topY - lineStep * lineIdx++});
-                menu->addChild(noclipBtn);
+                menu->addChild(fields->m_noclipBtn);
                 m_mainLayer->addChild(menu);
+            }
+
+            applyStatsLayout();
+        }
+
+        void showLayer(bool instant) override {
+            EndLevelLayer::showLayer(instant);
+            if (m_playLayer && config::get<bool>("player.noclip", false)) {
+                applyStatsLayout();
             }
         }
     };

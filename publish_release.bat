@@ -45,8 +45,13 @@ if errorlevel 1 (
 )
 
 echo.
-echo [1/3] Committing and pushing changes to GitHub...
+echo [1/4] Updating README.md version header and extracting changelog...
+powershell -NoProfile -Command "$ver = '%VERSION%'; if (Test-Path 'README.md') { $readme = Get-Content 'README.md' -Raw; $readme = $readme -replace '^# RawTrampis Pro v[0-9]+\.[0-9]+\.[0-9]+', ('# RawTrampis Pro ' + $ver); Set-Content 'README.md' -Value $readme -NoNewline }; $cl = Get-Content 'changelog.md' -Raw; $m = [regex]::Match($cl, '(?s)(## ' + [regex]::Escape($ver) + '.*?)(?=\r?\n---|\z)'); if ($m.Success) { $notes = $m.Groups[1].Value -replace '<c-[0-9a-fA-F]+>', '' -replace '</c>', ''; Set-Content 'release_notes.tmp' -Value $notes.Trim() } else { Set-Content 'release_notes.tmp' -Value ('RawTrampis Pro ' + $ver) }"
+
+echo.
+echo [2/4] Committing and pushing changes to GitHub...
 git add -A
+git reset -- release_notes.tmp >nul 2>&1
 git diff --cached --quiet
 if errorlevel 1 (
     git commit -m "Release %VERSION%"
@@ -55,29 +60,33 @@ if errorlevel 1 (
 )
 git push
 if errorlevel 1 (
+    del /q release_notes.tmp >nul 2>&1
     echo [ERROR] git push failed.
     pause
     exit /b 1
 )
 
 echo.
-echo [2/3] Publishing GitHub Release %VERSION%...
+echo [3/4] Publishing GitHub Release %VERSION% with changelog...
 gh release view "%VERSION%" >nul 2>&1
 if errorlevel 1 (
-    gh release create "%VERSION%" "rawtrampis.mod.geode" --title "%VERSION%" --notes "RawTrampis Pro %VERSION%"
+    gh release create "%VERSION%" "rawtrampis.mod.geode" --title "%VERSION%" --notes-file "release_notes.tmp"
 ) else (
-    echo Release %VERSION% already exists. Updating asset...
+    echo Release %VERSION% already exists. Updating notes and asset...
+    gh release edit "%VERSION%" --title "%VERSION%" --notes-file "release_notes.tmp"
     gh release upload "%VERSION%" "rawtrampis.mod.geode" --clobber
 )
 
-if errorlevel 1 (
+set "REL_ERR=%errorlevel%"
+del /q release_notes.tmp >nul 2>&1
+if not "%REL_ERR%"=="0" (
     echo [ERROR] Failed to publish GitHub release.
     pause
     exit /b 1
 )
 
 echo.
-echo [3/3] Done! Release %VERSION% is live on GitHub.
+echo [4/4] Done! Release %VERSION% is live on GitHub with README and changelog updated.
 echo Auto-updater will now detect %VERSION% and download rawtrampis.mod.geode.
 echo.
 pause

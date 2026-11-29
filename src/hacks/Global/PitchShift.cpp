@@ -15,7 +15,7 @@
 namespace eclipse::hacks::Global {
     namespace {
         FMOD::DSP* g_pitchShifter = nullptr;
-        FMOD::ChannelGroup* g_attachedGroup = nullptr;
+        FMOD::ChannelControl* g_attachedControl = nullptr;
         float g_currentPitch = 1.f;
         float g_shuffleTimer = 0.f;
         gui::LabelComponent* g_pitchStatusLabel = nullptr;
@@ -28,12 +28,12 @@ namespace eclipse::hacks::Global {
 
         void removePitchDSP() {
             if (g_pitchShifter) {
-                if (g_attachedGroup) {
-                    g_attachedGroup->removeDSP(g_pitchShifter);
+                if (g_attachedControl) {
+                    g_attachedControl->removeDSP(g_pitchShifter);
                 }
                 g_pitchShifter->release();
                 g_pitchShifter = nullptr;
-                g_attachedGroup = nullptr;
+                g_attachedControl = nullptr;
             }
         }
 
@@ -57,11 +57,16 @@ namespace eclipse::hacks::Global {
                 return;
             }
 
-            FMOD::ChannelGroup* masterGroup = nullptr;
-            if (fmod->m_system->getMasterChannelGroup(&masterGroup) != FMOD_OK || !masterGroup)
-                return;
+            FMOD::ChannelControl* targetControl = fmod->m_backgroundMusicChannel;
+            if (!targetControl) {
+                FMOD::ChannelGroup* masterGroup = nullptr;
+                if (fmod->m_system->getMasterChannelGroup(&masterGroup) == FMOD_OK) {
+                    targetControl = masterGroup;
+                }
+            }
+            if (!targetControl) return;
 
-            if (g_pitchShifter && g_attachedGroup != masterGroup) {
+            if (g_pitchShifter && g_attachedControl != targetControl) {
                 removePitchDSP();
             }
 
@@ -70,10 +75,9 @@ namespace eclipse::hacks::Global {
                     g_pitchShifter = nullptr;
                     return;
                 }
-                g_pitchShifter->setParameterFloat(FMOD_DSP_PITCHSHIFT_FFTSIZE, 4096.f);
-                g_pitchShifter->setParameterFloat(FMOD_DSP_PITCHSHIFT_OVERLAP, 8.f);
-                masterGroup->addDSP(0, g_pitchShifter);
-                g_attachedGroup = masterGroup;
+                g_pitchShifter->setParameterFloat(FMOD_DSP_PITCHSHIFT_FFTSIZE, 2048.f);
+                targetControl->addDSP(0, g_pitchShifter);
+                g_attachedControl = targetControl;
             }
 
             g_pitchShifter->setParameterFloat(FMOD_DSP_PITCHSHIFT_PITCH, pitch);
@@ -173,6 +177,9 @@ namespace eclipse::hacks::Global {
                 return;
             }
 
+            FMOD::ChannelControl* activeControl = m_backgroundMusicChannel;
+            bool channelChanged = activeControl && (g_attachedControl != activeControl);
+
             if (config::get<bool>("global.pitchshift.shuffle", false)) {
                 int mode = config::get<int>("global.pitchshift.shuffle.mode", 1);
                 if (mode == 0 || mode == 2) {
@@ -182,13 +189,15 @@ namespace eclipse::hacks::Global {
                     if (!g_pitchShifter || g_shuffleTimer >= interval) {
                         g_shuffleTimer = 0.f;
                         applyPitch(pickRandomPitch());
+                    } else if (channelChanged) {
+                        applyPitch(g_currentPitch);
                     }
-                } else if (!g_pitchShifter) {
-                    applyPitch(pickRandomPitch());
+                } else if (!g_pitchShifter || channelChanged) {
+                    applyPitch(g_pitchShifter ? g_currentPitch : pickRandomPitch());
                 }
             } else {
                 float target = static_cast<float>(config::get<double>("global.pitchshift", 1.0));
-                if (!g_pitchShifter || std::abs(target - g_currentPitch) > 0.001f) {
+                if (!g_pitchShifter || channelChanged || std::abs(target - g_currentPitch) > 0.001f) {
                     applyPitch(target);
                 }
             }

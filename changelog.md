@@ -2,17 +2,18 @@
 
 This changelog records the project’s user-visible changes from v1.0.0 through v4.6.3. The headings use Geode-supported color tags so important fixes and updates are easy to scan.
 
-## v4.6.3 — Pause Icon Customizer, Shuffle Mode, & Immediate Auto-Updater
+## v4.6.3 — Pause Icon Kit, Pitch Shifter Fix, & End-Screen Alignment
 
-**Fixes the Pause Menu Icon Customizer, adds Shuffle Mode + live pitch display to Pitch Shift, ensures the auto-update popup appears immediately on the main menu, and fixes Noclip end-screen stat spacing.**
+**Replaces the pause-menu icon changer with a native GD Icon Kit (green cube button) that updates icons and colors live, fixes Pitch Shift audio/channel attachment and adds Shuffle Modes, fixes Noclip EndLevelLayer overlap after animations, and ensures the auto-update popup appears immediately on startup.**
 
-### <c-4aa3df>ADDED</c> Pitch Shuffle Modes & Live Display
-- **Shuffle Mode:** Choose between `Timer`, `Every Attempt`, or `Both` in Shuffle Pitches options, with a live `Current Pitch` readout.
+### <c-4aa3df>ADDED</c> Native Pause Icon Kit & Pitch Shuffle Modes
+- **Pause Menu Icon Kit:** Always-on green cube pause button that opens Geometry Dash’s native Icon Kit (`GJGarageLayer`) with live player/color/glow/trail updates in `PlayLayer` (including Separate Dual Icons support).
+- **Shuffle Mode & Live Readout:** Choose between `Timer`, `Every Attempt`, or `Both` in Shuffle Pitches options, with a live `Current Pitch` readout.
 
-### <c-40e34a>FIXED</c> Icon Customizer, Auto-Updater, & Noclip End-Screen
-- **Pause Menu Icon Customizer:** Fixed the pause-menu hook initialization, framed the RawTrampis logo in a native GD button, replaced missing color swatch frames with crisp bordered color swatches, and synced all active gamemodes/colors/glow/trails live to `PlayLayer`.
+### <c-40e34a>FIXED</c> Pitch Shift, Auto-Updater, & Noclip End-Screen
+- **Pitch Shift DSP & Channel Tracking:** Switched to `FFTSIZE 2048` on `m_backgroundMusicChannel` with automatic re-attachment across song changes so music shifts cleanly without delaying SFX.
 - **Immediate Startup Auto-Updater:** Hooked `MenuLayer::onEnterTransitionDidFinish` so the update popup appears immediately upon opening Geometry Dash rather than getting lost during loading transitions.
-- **Noclip Level Complete Screen:** Anchored the stat block above `StartPos` / `Points` / bottom notices and shifted `Attempts`, `Jumps`, and `Time` up so `Deaths` and `Noclip %` fit cleanly without overlapping anything.
+- **Noclip Level Complete Screen:** Hooked `EndLevelLayer::showLayer` and stopped conflicting label animations so `Attempts`, `Jumps`, `Time`, `Deaths`, and `Noclip %` align and scale cleanly without overlapping.
 
 ---
 
