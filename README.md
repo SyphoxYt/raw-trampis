@@ -4,7 +4,7 @@ RawTrampis Pro is Trampis’s Geometry Dash 2.2081 / Geode 5.11.2 practice, game
 
 ## Open and arrange the menu
 
-Press **Ctrl+N** to open or close the menu; change the shortcut in **Keybinds**. In the tabbed layout, drag a panel by its title bar to move it. The new position is saved when the drag ends and restored after theme or font refreshes and at the next launch. Panels have independent scroll areas. Use each supported feature’s settings arrow for its detailed options.
+Press **Tab** to open or close the menu; change the shortcut in **Keybinds**. In the tabbed layout, drag a panel by its title bar to move it. The new position is saved when the drag ends and restored after theme or font refreshes and at the next launch. Panels have independent scroll areas. Use each supported feature’s settings arrow for its detailed options.
 
 Search across feature titles, descriptions, and IDs. Matches are highlighted while other controls are dimmed. Clear Search returns to the full view.
 

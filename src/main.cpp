@@ -106,8 +106,8 @@ class $modify(EclipseButtonMLHook, MenuLayer) {
 
         // Register the keybind
         auto& key = keybinds::Manager::get()->registerKeybind("menu.toggle", "Toggle UI", toggleMenu);
-        config::setIfEmpty<keybinds::KeybindProps>("menu.toggleKey", keybinds::KeybindProps{keybinds::Keys::N, geode::KeyboardModifier::Control});
-        key.setKey(config::get<keybinds::KeybindProps>("menu.toggleKey", keybinds::KeybindProps{keybinds::Keys::N, geode::KeyboardModifier::Control}));
+        config::setIfEmpty<keybinds::KeybindProps>("menu.toggleKey", keybinds::KeybindProps{keybinds::Keys::Tab});
+        key.setKey(config::get<keybinds::KeybindProps>("menu.toggleKey", keybinds::KeybindProps{keybinds::Keys::Tab}));
         key.setInitialized(true);
         hack::lateInitializeHacks();
 

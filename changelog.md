@@ -4,11 +4,12 @@ This changelog records the project’s user-visible changes from v1.0.0 through 
 
 ## v5.0.0 — MegaHack v9 Theme, New Logo, & 30+ New Mods
 
-**Major v5.0.0 milestone adding the MegaHack v9 Purple theme, a new minimalist geometric logo, and over 30 new Bypass, Creator, Level, Player, Global, and Utility mods.**
+**Major v5.0.0 milestone adding the MegaHack v9 Purple theme, a new logo, Tab default menu keybind, and over 30 new Bypass, Creator, Level, Player, Global, and Utility mods.**
 
 ### <c-4aa3df>ADDED</c> Theme, Logo, & New Features
 - **MegaHack v9 Purple Theme:** Added `MegaHack v9` theme matching the purple header, sharp 0-rounding panels, and dark slate-navy layout.
-- **New Minimalist Logo:** Redesigned `rawtrampis-icon.png` with a clean MegaHack-inspired geometric prism emblem.
+- **New Logo:** Updated `rawtrampis-icon.png` with a new RawTrampis logo.
+- **Default Menu Keybind:** Changed the default menu toggle keybind to `Tab`.
 - **Bypass:** Added `Challenge Level`, `Keymaster`, and `Treasure Room`.
 - **Creator:** Added `Editor Extension`, `Multiple Editor Trails`, `Place Over`, `Toolbox Button Bypass`, `Trigger Value Bypass`, and `Accurate Save`.
 - **Level:** Added `Hide Pause Button`, `No Camera`, `No Camera Zoom`, `No Shake`, `No Circle Effect`, `No New Best Popup`, `Show Total Attempts`, `StartPos Reset Camera`, `Force Ice`, `Replay Last Checkpoint`, `Auto Deafen`, `Frozen Animations`, `Coin Shower`, and `Hide Endscreen Extras`.

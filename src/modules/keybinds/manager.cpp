@@ -471,14 +471,14 @@ namespace eclipse::keybinds {
             [](KeybindProps key) {
                 if (key == Keys::MouseLeft) {
                     // Reset it back to the default keybind (LMB softlocks the menu)
-                    key = KeybindProps{Keys::N, KeyboardModifier::Control};
-                    config::set<KeybindProps>("menu.toggleKey", KeybindProps{Keys::N, KeyboardModifier::Control});
+                    key = KeybindProps{Keys::Tab};
+                    config::set<KeybindProps>("menu.toggleKey", KeybindProps{Keys::Tab});
                 }
 
                 if (auto keybind = Manager::get()->getKeybind("menu.toggle"); keybind.has_value())
                     keybind->get().setKey(key);
             }
-        )->setDefaultKey(KeybindProps{Keys::N, KeyboardModifier::Control})->getUID();
+        )->setDefaultKey(KeybindProps{Keys::Tab})->getUID();
 
         tab->addToggle("keybinds.in-game-only")
            ->setDescription();
