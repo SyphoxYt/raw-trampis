@@ -1,22 +1,17 @@
 #include "LifeBackend.hpp"
-#include "WindowBlur.hpp"
 
 #include <QDate>
 #include <QDateTime>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QMetaObject>
 #include <QSettings>
 #include <QUrl>
 #include <algorithm>
 #include <cmath>
-
-#ifdef Q_OS_WIN
-#include <windows.h>
-#endif
 
 namespace lifeui {
     LifeBackend::LifeBackend(QString const& dataFilePath, QObject* parent)
@@ -25,10 +20,18 @@ namespace lifeui {
     {
         QFileInfo fi(m_dataPath);
         m_actionsPath = fi.absolutePath() + "/rawtrampis_life_actions.jsonl";
+        m_backupsDir = fi.absolutePath() + "/life_backups";
+        QDir().mkpath(m_backupsDir);
 
         QSettings settings("RawTrampis", "RawTrampisLife");
+        m_themeName = settings.value("themeName", "Liquid Glass").toString();
+        m_customAccent = settings.value("customAccent", "").toString();
+        m_bgIntensity = std::clamp(settings.value("bgIntensity", 0.85).toDouble(), 0.20, 1.00);
+        m_glassOpacity = std::clamp(settings.value("glassOpacity", 0.78).toDouble(), 0.35, 0.96);
+        m_blurIntensity = std::clamp(settings.value("blurIntensity", 1.00).toDouble(), 0.00, 1.50);
+        m_animationIntensity = std::clamp(settings.value("animationIntensity", 1.00).toDouble(), 0.00, 1.50);
+        m_cornerRadius = std::clamp(settings.value("cornerRadius", 18).toInt(), 8, 28);
         m_reducedMotion = settings.value("reducedMotion", false).toBool();
-        m_glassOpacity = settings.value("glassOpacity", 0.78).toDouble();
 
         m_levelsFilter.setSourceModel(&m_levelsModel);
 
@@ -52,78 +55,45 @@ namespace lifeui {
         });
 
         connect(&m_pollTimer, &QTimer::timeout, this, &LifeBackend::reloadData);
-        m_pollTimer.start(3000);
+        m_pollTimer.start(2500);
 
         reloadData();
     }
 
-    LifeBackend::~LifeBackend() {
-        m_stopIpc = true;
-        #ifdef Q_OS_WIN
-        // Wake blocked ConnectNamedPipe
-        HANDLE dummy = CreateFileW(L"\\\\.\\pipe\\RawTrampisLife", GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
-        if (dummy != INVALID_HANDLE_VALUE) {
-            CloseHandle(dummy);
-        }
-        #endif
-        if (m_ipcThread.joinable()) {
-            m_ipcThread.join();
-        }
+    void LifeBackend::setViewportSize(int w, int h) {
+        if (w <= 0 || h <= 0) return;
+        if (m_viewportWidth == w && m_viewportHeight == h) return;
+        m_viewportWidth = w;
+        m_viewportHeight = h;
+        emit viewportChanged();
     }
 
-    void LifeBackend::attachWindow(QWindow* window) {
-        m_window = window;
-        applyLiquidGlassWindowEffects(window);
+    void LifeBackend::setPanelVisibleState(bool vis) {
+        if (m_panelVisible == vis) return;
+        m_panelVisible = vis;
+        emit panelVisibilityChanged();
     }
 
-    void LifeBackend::startIpcServer() {
-        #ifdef Q_OS_WIN
-        if (m_ipcThread.joinable()) return;
-        m_ipcThread = std::thread([this]() {
-            while (!m_stopIpc) {
-                HANDLE pipe = CreateNamedPipeW(
-                    L"\\\\.\\pipe\\RawTrampisLife",
-                    PIPE_ACCESS_INBOUND,
-                    PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
-                    1,
-                    0,
-                    1024,
-                    0,
-                    nullptr
-                );
-                if (pipe == INVALID_HANDLE_VALUE) {
-                    Sleep(200);
-                    continue;
-                }
-                BOOL connected = ConnectNamedPipe(pipe, nullptr) ? TRUE : (GetLastError() == ERROR_PIPE_CONNECTED);
-                if (connected && !m_stopIpc) {
-                    char buf[256]{};
-                    DWORD readBytes = 0;
-                    if (ReadFile(pipe, buf, sizeof(buf) - 1, &readBytes, nullptr) && readBytes > 0) {
-                        QString cmd = QString::fromUtf8(buf, static_cast<int>(readBytes)).trimmed();
-                        if (cmd.contains("TOGGLE")) {
-                            QMetaObject::invokeMethod(this, [this]() {
-                                reloadData();
-                                emit toggleRequested();
-                            }, Qt::QueuedConnection);
-                        } else if (cmd.contains("QUIT")) {
-                            QMetaObject::invokeMethod(this, [this]() {
-                                emit quitRequested();
-                            }, Qt::QueuedConnection);
-                        }
-                    }
-                }
-                DisconnectNamedPipe(pipe);
-                CloseHandle(pipe);
-            }
-        });
-        #endif
+    void LifeBackend::setThemeName(QString const& val) {
+        if (m_themeName == val) return;
+        m_themeName = val;
+        QSettings("RawTrampis", "RawTrampisLife").setValue("themeName", val);
+        emit settingsChanged();
+        emit statusToast("Theme Applied", val);
     }
 
-    void LifeBackend::setReducedMotion(bool val) {
-        if (m_reducedMotion == val) return;
-        m_reducedMotion = val;
-        QSettings("RawTrampis", "RawTrampisLife").setValue("reducedMotion", val);
+    void LifeBackend::setCustomAccent(QString const& val) {
+        if (m_customAccent == val) return;
+        m_customAccent = val;
+        QSettings("RawTrampis", "RawTrampisLife").setValue("customAccent", val);
+        emit settingsChanged();
+    }
+
+    void LifeBackend::setBgIntensity(double val) {
+        val = std::clamp(val, 0.20, 1.00);
+        if (std::abs(m_bgIntensity - val) < 0.005) return;
+        m_bgIntensity = val;
+        QSettings("RawTrampis", "RawTrampisLife").setValue("bgIntensity", val);
         emit settingsChanged();
     }
 
@@ -135,8 +105,39 @@ namespace lifeui {
         emit settingsChanged();
     }
 
-    void LifeBackend::notifyWindowHidden() {
-        focusGeometryDashWindow();
+    void LifeBackend::setBlurIntensity(double val) {
+        val = std::clamp(val, 0.00, 1.50);
+        if (std::abs(m_blurIntensity - val) < 0.005) return;
+        m_blurIntensity = val;
+        QSettings("RawTrampis", "RawTrampisLife").setValue("blurIntensity", val);
+        emit settingsChanged();
+    }
+
+    void LifeBackend::setAnimationIntensity(double val) {
+        val = std::clamp(val, 0.00, 1.50);
+        if (std::abs(m_animationIntensity - val) < 0.005) return;
+        m_animationIntensity = val;
+        QSettings("RawTrampis", "RawTrampisLife").setValue("animationIntensity", val);
+        emit settingsChanged();
+    }
+
+    void LifeBackend::setCornerRadius(int val) {
+        val = std::clamp(val, 8, 28);
+        if (m_cornerRadius == val) return;
+        m_cornerRadius = val;
+        QSettings("RawTrampis", "RawTrampisLife").setValue("cornerRadius", val);
+        emit settingsChanged();
+    }
+
+    void LifeBackend::setReducedMotion(bool val) {
+        if (m_reducedMotion == val) return;
+        m_reducedMotion = val;
+        QSettings("RawTrampis", "RawTrampisLife").setValue("reducedMotion", val);
+        emit settingsChanged();
+    }
+
+    void LifeBackend::notifyPanelHidden() {
+        setPanelVisibleState(false);
     }
 
     QString LifeBackend::formatDuration(double seconds) const {
@@ -204,6 +205,41 @@ namespace lifeui {
         emit dataUpdated();
     }
 
+    bool LifeBackend::createBackupSnapshot() {
+        if (!QFile::exists(m_dataPath)) {
+            emit statusToast("Backup Skipped", "No saved career file yet");
+            return false;
+        }
+        QDir().mkpath(m_backupsDir);
+        QString name = QString("life_backup_%1.json").arg(QDateTime::currentDateTime().toString("yyyyMMdd_hhmmss"));
+        QString dst = m_backupsDir + "/" + name;
+        if (QFile::exists(dst)) QFile::remove(dst);
+        bool ok = QFile::copy(m_dataPath, dst);
+        emit statusToast(ok ? "Snapshot Saved" : "Snapshot Failed", ok ? name : "Could not copy database");
+        return ok;
+    }
+
+    QVariantList LifeBackend::getBackupsList() const {
+        QVariantList out;
+        QDir dir(m_backupsDir);
+        auto entries = dir.entryInfoList({"*.json"}, QDir::Files, QDir::Time);
+        for (auto const& fi : entries) {
+            double kb = fi.size() / 1024.0;
+            out.push_back(QVariantMap{
+                {"fileName", fi.fileName()},
+                {"sizeText", QString("%1 KB").arg(kb, 0, 'f', 1)},
+                {"dateText", fi.lastModified().toString("MMM d, yyyy · hh:mm")}
+            });
+        }
+        return out;
+    }
+
+    bool LifeBackend::restoreBackupSnapshot(QString const& fileName) {
+        QString src = m_backupsDir + "/" + fileName;
+        if (!QFile::exists(src)) return false;
+        return importData(src);
+    }
+
     bool LifeBackend::exportData(QString const& fileUrl) {
         QString path = fileUrl.startsWith("file:") ? QUrl(fileUrl).toLocalFile() : fileUrl;
         if (path.isEmpty() || !QFile::exists(m_dataPath)) return false;
@@ -229,7 +265,7 @@ namespace lifeui {
             out.close();
         }
         reloadData();
-        emit statusToast("Data Imported", "Your Geometry Dash history has been restored");
+        emit statusToast("Vault & Career Restored", "Backup imported successfully");
         return true;
     }
 
@@ -241,6 +277,7 @@ namespace lifeui {
             file.setFileName(backupPath);
             if (!file.open(QIODevice::ReadOnly)) {
                 rebuildDerivedStats({}, {});
+                m_initialLoadDone = true;
                 emit dataUpdated();
                 return;
             }
@@ -260,6 +297,9 @@ namespace lifeui {
         m_nightOwlMinutes = root["nightOwlMinutes"].toInteger(0);
         m_longestStreak = root["longestStreakDays"].toInteger(0);
         m_currentStreak = root["currentStreakDays"].toInteger(0);
+        m_secretFlawlessClear = root["secretFlawlessClear"].toBool(false);
+        m_secretOneTap = root["secretOneTap"].toBool(false);
+        m_secretMarathon500 = root["secretMarathon500"].toBool(false);
 
         m_daily.clear();
         for (auto const& val : root["daily"].toArray()) {
@@ -321,7 +361,27 @@ namespace lifeui {
             s.completed = o["completed"].toBool(false);
             sessions.push_back(std::move(s));
         }
-        // Newest sessions first in History view
+        if (root.contains("activeSession") && root["activeSession"].isObject()) {
+            auto o = root["activeSession"].toObject();
+            SessionItem s;
+            s.id = o["id"].toString();
+            s.levelKey = o["levelKey"].toString();
+            s.levelName = o["levelName"].toString() + " (Live)";
+            s.startTime = o["startTime"].toInteger(0);
+            s.endTime = o["endTime"].toInteger(0);
+            s.durationSec = o["durationSec"].toDouble(0.0);
+            s.attempts = o["attempts"].toInteger(0);
+            s.deaths = o["deaths"].toInteger(0);
+            s.bestPct = o["bestPct"].toDouble(0.0);
+            s.completed = o["completed"].toBool(false);
+            if (!s.levelKey.isEmpty() && s.durationSec >= 1.0) {
+                bool dup = false;
+                for (auto const& ex : sessions) {
+                    if (ex.id == s.id) { dup = true; break; }
+                }
+                if (!dup) sessions.push_back(std::move(s));
+            }
+        }
         std::sort(sessions.begin(), sessions.end(), [](auto const& a, auto const& b) {
             return a.startTime > b.startTime;
         });
@@ -344,7 +404,6 @@ namespace lifeui {
         m_levelsModel.setEntries(levels);
         m_historyModel.setItems(sessions);
 
-        // Store unlock dates temporarily in m_allBadges via rebuildDerivedStats
         m_allBadges.clear();
         for (auto it = unlockedMap.begin(); it != unlockedMap.end(); ++it) {
             BadgeItem tmp;
@@ -355,6 +414,7 @@ namespace lifeui {
         }
 
         rebuildDerivedStats(levels, sessions);
+        m_initialLoadDone = true;
         m_lastSyncText = QDateTime::currentDateTime().toString("hh:mm:ss");
         emit dataUpdated();
     }
@@ -376,6 +436,7 @@ namespace lifeui {
         LevelEntry const* hardestDemonComp = nullptr;
 
         double maxLevelHours = 0.0;
+        double totalPracticeSec = 0.0;
         qint64 maxLevelAtt = 0;
         qint64 maxLevelDeaths = 0;
         int demonCompleted = 0;
@@ -387,6 +448,7 @@ namespace lifeui {
                 if (l.isDemon) demonCompleted++;
                 if (l.difficultyRank >= 11) extremeCompleted++;
             }
+            totalPracticeSec += l.practicePlaytimeSec;
             if (!mostPlayed || l.totalPlaytimeSec > mostPlayed->totalPlaytimeSec) mostPlayed = &l;
             if (!mostTime || l.totalPlaytimeSec > mostTime->totalPlaytimeSec) mostTime = &l;
             if (!mostDeaths || l.deaths > mostDeaths->deaths) mostDeaths = &l;
@@ -414,7 +476,6 @@ namespace lifeui {
         m_hardestDemonAttempted = hardestDemonAtt ? QString("%1 (%2)").arg(hardestDemonAtt->name, hardestDemonAtt->effectiveDifficulty()) : "None yet";
         m_hardestDemonCompleted = hardestDemonComp ? QString("%1 (%2)").arg(hardestDemonComp->name, hardestDemonComp->effectiveDifficulty()) : "None yet";
 
-        // Build unlock date lookup from loaded JSON
         QMap<QString, qint64> unlockDates;
         for (auto const& prev : m_allBadges) {
             if (prev.unlocked) unlockDates[prev.id] = prev.unlockedAt;
@@ -437,10 +498,24 @@ namespace lifeui {
             if (b.unlocked) b.progress = 1.0;
             b.progressText = QString("%1 / %2").arg(static_cast<qint64>(std::min(curVal, targetVal))).arg(static_cast<qint64>(targetVal));
             b.showcased = m_showcaseIds.contains(id);
-            badges.push_back(std::move(b));
+            badges.push_back(b);
+
+            if (b.unlocked) {
+                if (m_initialLoadDone && !m_knownUnlockedIds.contains(b.id)) {
+                    emit badgeUnlocked(QVariantMap{
+                        {"badgeId", b.id},
+                        {"name", b.name},
+                        {"category", b.category},
+                        {"rarity", b.rarity},
+                        {"description", b.description},
+                        {"artType", b.artType}
+                    });
+                }
+                m_knownUnlockedIds.insert(b.id);
+            }
         };
 
-        // 24 rich custom badges across 5 categories & 6 rarity tiers
+        // Preserve all 24 existing achievements + add 4 Secret Vault collectibles
         addBadge("time_first_hour", "First Hour", "Time", "Common", "Your Geometry Dash chronicle begins.", "Play 1 active hour", "hourglass", hours, 1);
         addBadge("time_dedicated_10h", "Dedicated Dasher", "Time", "Uncommon", "Building muscle memory block by block.", "Play 10 active hours", "hourglass", hours, 10);
         addBadge("time_100h", "Centurion", "Time", "Rare", "One hundred hours of pure precision.", "Play 100 active hours", "chrono_ring", hours, 100);
@@ -470,6 +545,12 @@ namespace lifeui {
         addBadge("lvl_unbreakable_2k_deaths", "Unbreakable", "Levels", "Epic", "Endured over 2,000 deaths on a single level.", "2,000 deaths on one level", "endurance_shield", static_cast<double>(maxLevelDeaths), 2000);
         addBadge("lvl_explorer_50", "Cartographer", "Levels", "Uncommon", "Explored fifty distinct levels in RawTrampis.", "Play 50 unique levels", "compass_prism", static_cast<double>(m_uniqueLevels), 50);
 
+        // Secret Tier Collectibles
+        addBadge("secret_flawless_clear", "Untouchable Run", "Special", "Secret", "Cleared a level cleanly in a zero-death session.", "Beat a level with 0 session deaths", "void_eclipse", m_secretFlawlessClear ? 1 : 0, 1);
+        addBadge("secret_one_tap", "First-Try Legend", "Special", "Secret", "Walked in and cleared on Attempt 1.", "Beat a level on attempt #1", "void_eclipse", m_secretOneTap ? 1 : 0, 1);
+        addBadge("secret_practice_architect", "Route Architect", "Special", "Secret", "Mastered every click through disciplined practice.", "Log 100 minutes in Practice mode", "compass_prism", totalPracticeSec / 60.0, 100);
+        addBadge("secret_marathon_500", "Relentless Soul", "Special", "Secret", "Five hundred attempts inside a single sitting.", "Reach 500 attempts in one session", "infinity_loop", m_secretMarathon500 ? 500 : 0, 500);
+
         m_allBadges = badges;
         m_totalBadgesCount = static_cast<int>(badges.size());
         m_unlockedBadgesCount = 0;
@@ -488,7 +569,6 @@ namespace lifeui {
                 });
             }
         }
-        // Auto-populate showcase with top unlocked badges if user hasn't picked any yet
         if (m_showcaseBadgesList.isEmpty()) {
             for (auto const& b : badges) {
                 if (b.unlocked) {
@@ -508,6 +588,39 @@ namespace lifeui {
         m_badgesModel.setItems(badges);
     }
 
+    QVariantList LifeBackend::getRaritySummary() const {
+        static const QStringList order = {"Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret"};
+        QVariantList out;
+        for (auto const& rar : order) {
+            int unlocked = 0;
+            int total = 0;
+            for (auto const& b : m_allBadges) {
+                if (b.rarity == rar) {
+                    total++;
+                    if (b.unlocked) unlocked++;
+                }
+            }
+            out.push_back(QVariantMap{
+                {"rarity", rar},
+                {"unlocked", unlocked},
+                {"total", total}
+            });
+        }
+        return out;
+    }
+
+    QVariantList LifeBackend::getThemesCatalog() const {
+        return {
+            QVariantMap{{"name", "Liquid Glass"}, {"subtitle", "Translucent prism depth"}, {"bgHex", "#090E1A"}, {"surfaceHex", "#162034"}, {"accentHex", "#5AE4EC"}, {"secondaryHex", "#4E9EFF"}, {"isLight", false}},
+            QVariantMap{{"name", "Midnight"},     {"subtitle", "Deep nocturnal indigo"},    {"bgHex", "#050816"}, {"surfaceHex", "#101735"}, {"accentHex", "#7C9EFF"}, {"secondaryHex", "#A388FF"}, {"isLight", false}},
+            QVariantMap{{"name", "Arctic"},       {"subtitle", "Cool glacier frost"},       {"bgHex", "#E8EFF7"}, {"surfaceHex", "#FFFFFF"}, {"accentHex", "#007AFF"}, {"secondaryHex", "#2DB5D8"}, {"isLight", true}},
+            QVariantMap{{"name", "Obsidian"},     {"subtitle", "High-contrast carbon"},     {"bgHex", "#070709"}, {"surfaceHex", "#141418"}, {"accentHex", "#E2E8F0"}, {"secondaryHex", "#64748B"}, {"isLight", false}},
+            QVariantMap{{"name", "Aurora"},       {"subtitle", "Borealis spectral wash"},   {"bgHex", "#071318"}, {"surfaceHex", "#10242C"}, {"accentHex", "#47DF8C"}, {"secondaryHex", "#A388FF"}, {"isLight", false}},
+            QVariantMap{{"name", "Neon"},         {"subtitle", "Energetic synth glow"},     {"bgHex", "#0D0618"}, {"surfaceHex", "#1C1030"}, {"accentHex", "#FF5EDB"}, {"secondaryHex", "#00F5D4"}, {"isLight", false}},
+            QVariantMap{{"name", "Minimal"},      {"subtitle", "Restrained low-glare slate"},{"bgHex", "#111318"}, {"surfaceHex", "#1C2027"}, {"accentHex", "#8FA3BF"}, {"secondaryHex", "#5B6B82"}, {"isLight", false}}
+        };
+    }
+
     QVariantList LifeBackend::getActivitySeries(int rangeMode) const {
         QVariantList out;
         QDate today = QDate::currentDate();
@@ -518,24 +631,24 @@ namespace lifeui {
                 QDate d = today.addDays(-i);
                 QString key = d.toString("yyyy-MM-dd");
                 auto it = m_daily.find(key);
-                double hrs = (it != m_daily.end()) ? (it->second.playtimeSec / 3600.0) : 0.0;
+                double sec = (it != m_daily.end()) ? it->second.playtimeSec : 0.0;
                 qint64 deaths = (it != m_daily.end()) ? it->second.deaths : 0;
                 qint64 att = (it != m_daily.end()) ? it->second.attempts : 0;
                 out.push_back(QVariantMap{
-                    {"label", d.toString(days == 7 ? "ddd" : "MMM d")},
+                    {"label", d.toString(rangeMode == 0 ? "ddd" : "d MMM")},
                     {"date", key},
-                    {"hours", hrs},
+                    {"hours", sec / 3600.0},
                     {"deaths", deaths},
                     {"attempts", att}
                 });
             }
         } else if (rangeMode == 2) {
-            // Last 12 months
-            for (int i = 11; i >= 0; --i) {
-                QDate mDate = QDate(today.year(), today.month(), 1).addMonths(-i);
+            for (int m = 11; m >= 0; --m) {
+                QDate mDate = QDate(today.year(), today.month(), 1).addMonths(-m);
                 QString prefix = mDate.toString("yyyy-MM");
                 double sec = 0.0;
-                qint64 deaths = 0, att = 0;
+                qint64 deaths = 0;
+                qint64 att = 0;
                 for (auto const& [k, v] : m_daily) {
                     if (k.startsWith(prefix)) {
                         sec += v.playtimeSec;
@@ -552,7 +665,6 @@ namespace lifeui {
                 });
             }
         } else {
-            // All time grouped by month (or single bucket if empty)
             std::map<QString, DailyBucket> byMonth;
             for (auto const& [k, v] : m_daily) {
                 QString ym = k.left(7);
@@ -576,7 +688,6 @@ namespace lifeui {
     QVariantList LifeBackend::getHeatmapData() const {
         QVariantList out;
         QDate today = QDate::currentDate();
-        // 26 weeks (182 days) clean contribution grid
         constexpr int totalDays = 182;
         double maxSec = 60.0;
         for (int i = totalDays - 1; i >= 0; --i) {
@@ -680,7 +791,7 @@ namespace lifeui {
             out.push_back(QVariantMap{
                 {"title", "Start Playing to Unlock Insights"},
                 {"headline", "No Sessions Yet"},
-                {"detail", "Play any level with RawTrampis v6 loaded — playtime, attempts, deaths, and personal records appear here automatically."}
+                {"detail", "Play any level with RawTrampis v6.0.1 loaded — playtime, efficiency trends, weekday patterns, and comparisons appear automatically."}
             });
             return out;
         }
@@ -692,6 +803,9 @@ namespace lifeui {
         int longestBreakDays = 0;
         QString breakSpan = "No breaks recorded";
 
+        double weekdayTotals[7]{};
+        static const char* weekdayNames[7] = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
+
         for (auto const& [k, v] : m_daily) {
             monthly[k.left(7)] += v.playtimeSec;
             if (v.playtimeSec > bestDaySec) {
@@ -699,14 +813,23 @@ namespace lifeui {
                 bestDay = k;
             }
             QDate cur = QDate::fromString(k, "yyyy-MM-dd");
-            if (cur.isValid() && prevDate.isValid()) {
-                int gap = static_cast<int>(prevDate.daysTo(cur)) - 1;
-                if (gap > longestBreakDays) {
-                    longestBreakDays = gap;
-                    breakSpan = QString("%1 to %2").arg(prevDate.toString("MMM d"), cur.toString("MMM d, yyyy"));
+            if (cur.isValid()) {
+                int wd = cur.dayOfWeek() - 1;
+                if (wd >= 0 && wd < 7) weekdayTotals[wd] += v.playtimeSec;
+                if (prevDate.isValid()) {
+                    int gap = static_cast<int>(prevDate.daysTo(cur)) - 1;
+                    if (gap > longestBreakDays) {
+                        longestBreakDays = gap;
+                        breakSpan = QString("%1 to %2").arg(prevDate.toString("MMM d"), cur.toString("MMM d, yyyy"));
+                    }
                 }
+                prevDate = cur;
             }
-            if (cur.isValid()) prevDate = cur;
+        }
+
+        int peakWd = 0;
+        for (int i = 1; i < 7; ++i) {
+            if (weekdayTotals[i] > weekdayTotals[peakWd]) peakWd = i;
         }
 
         QString topMonth = "—";
@@ -727,13 +850,99 @@ namespace lifeui {
             ? QString("%1%2% vs last month").arg(curM >= prevM ? "+" : "").arg(((curM - prevM) / prevM) * 100.0, 0, 'f', 0)
             : QString("%1 this month").arg(formatDuration(curM));
 
+        out.push_back(QVariantMap{{"title", "Peak Day of Week"}, {"headline", QString(weekdayNames[peakWd]) + "days"}, {"detail", QString("%1 total playtime logged on %2days").arg(formatDuration(weekdayTotals[peakWd]), weekdayNames[peakWd])}});
         out.push_back(QVariantMap{{"title", "Most Active Month"}, {"headline", topMonth}, {"detail", QString("%1 logged during your peak month").arg(formatDuration(topMonthSec))}});
         out.push_back(QVariantMap{{"title", "Most Played Day"}, {"headline", bestDay}, {"detail", QString("Single-day record of %1").arg(formatDuration(bestDaySec))}});
         out.push_back(QVariantMap{{"title", "Average Daily Playtime"}, {"headline", formatDuration(avgDaily)}, {"detail", QString("Averaged across %1 active days").arg(m_daily.size())}});
-        out.push_back(QVariantMap{{"title", "Most Time-Consuming Level"}, {"headline", m_mostTimeLevel}, {"detail", QString("%1 dedicated to mastering this level").arg(m_mostTimeText)}});
         out.push_back(QVariantMap{{"title", "Longest Break"}, {"headline", QString("%1 days").arg(longestBreakDays)}, {"detail", breakSpan}});
         out.push_back(QVariantMap{{"title", "Monthly Trend"}, {"headline", momText}, {"detail", QString("Current month: %1 · Previous: %2").arg(formatDuration(curM), formatDuration(prevM))}});
 
         return out;
+    }
+
+    QVariantMap LifeBackend::getInsightsComparison() const {
+        QDate today = QDate::currentDate();
+        double last7Sec = 0.0, prev7Sec = 0.0;
+        qint64 last7Att = 0, prev7Att = 0;
+        for (int i = 0; i < 7; ++i) {
+            if (auto it = m_daily.find(today.addDays(-i).toString("yyyy-MM-dd")); it != m_daily.end()) {
+                last7Sec += it->second.playtimeSec;
+                last7Att += it->second.attempts;
+            }
+            if (auto it = m_daily.find(today.addDays(-7 - i).toString("yyyy-MM-dd")); it != m_daily.end()) {
+                prev7Sec += it->second.playtimeSec;
+                prev7Att += it->second.attempts;
+            }
+        }
+
+        double weekDelta = prev7Sec > 30.0 ? ((last7Sec - prev7Sec) / prev7Sec) * 100.0 : (last7Sec > 0 ? 100.0 : 0.0);
+
+        double normalSec = 0.0, practiceSec = 0.0;
+        QVector<LevelEntry> sorted = m_allLevels;
+        std::sort(sorted.begin(), sorted.end(), [](auto const& a, auto const& b) {
+            return a.totalPlaytimeSec > b.totalPlaytimeSec;
+        });
+        for (auto const& l : m_allLevels) {
+            normalSec += l.normalPlaytimeSec;
+            practiceSec += l.practicePlaytimeSec;
+        }
+        double modeSum = std::max(1.0, normalSec + practiceSec);
+
+        double weekdaySec[7]{};
+        for (auto const& [k, v] : m_daily) {
+            QDate d = QDate::fromString(k, "yyyy-MM-dd");
+            if (d.isValid()) {
+                int idx = d.dayOfWeek() - 1;
+                if (idx >= 0 && idx < 7) weekdaySec[idx] += v.playtimeSec;
+            }
+        }
+        static const char* wdNames[7] = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
+        QVariantList wdList;
+        for (int i = 0; i < 7; ++i) {
+            wdList.push_back(QVariantMap{
+                {"label", QString(wdNames[i])},
+                {"hours", weekdaySec[i] / 3600.0},
+                {"durationText", formatDuration(weekdaySec[i])}
+            });
+        }
+
+        QVariantList topLevels;
+        for (int i = 0; i < std::min<int>(5, sorted.size()); ++i) {
+            auto const& l = sorted[i];
+            topLevels.push_back(QVariantMap{
+                {"name", l.name},
+                {"difficulty", l.effectiveDifficulty()},
+                {"isDemon", l.isDemon},
+                {"hours", l.totalPlaytimeSec / 3600.0},
+                {"durationText", formatDuration(l.totalPlaytimeSec)},
+                {"attempts", l.attempts},
+                {"deaths", l.deaths},
+                {"bestPct", l.bestNormalPct},
+                {"completed", l.completed}
+            });
+        }
+
+        double avgAttSess = m_allSessions.isEmpty() ? 0.0 : (static_cast<double>(m_totalAttempts) / m_allSessions.size());
+        double deathsPerHr = m_totalPlaytimeSec > 60.0 ? (m_totalDeaths / (m_totalPlaytimeSec / 3600.0)) : 0.0;
+        double compRate = m_uniqueLevels > 0 ? (100.0 * m_completedLevels / m_uniqueLevels) : 0.0;
+
+        return QVariantMap{
+            {"hasData", !m_daily.empty() || !m_allLevels.isEmpty()},
+            {"last7Hours", last7Sec / 3600.0},
+            {"prev7Hours", prev7Sec / 3600.0},
+            {"last7Text", formatDuration(last7Sec)},
+            {"prev7Text", formatDuration(prev7Sec)},
+            {"last7Attempts", last7Att},
+            {"prev7Attempts", prev7Att},
+            {"weekDeltaPct", weekDelta},
+            {"normalShare", normalSec / modeSum},
+            {"normalText", formatDuration(normalSec)},
+            {"practiceText", formatDuration(practiceSec)},
+            {"avgAttemptsPerSession", avgAttSess},
+            {"deathsPerHour", deathsPerHr},
+            {"completionRatePct", compRate},
+            {"weekdays", wdList},
+            {"topLevels", topLevels}
+        };
     }
 }

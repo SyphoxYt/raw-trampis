@@ -87,6 +87,9 @@ namespace eclipse::hacks::Global {
 
         void bypassReverbOnControl(FMOD::ChannelControl* ctrl, bool bypass) {
             if (!ctrl) return;
+            if (bypass) {
+                ctrl->setReverbProperties(0, 0.f);
+            }
             int numDsps = 0;
             if (ctrl->getNumDSPs(&numDsps) != FMOD_OK) return;
             for (int i = 0; i < numDsps; ++i) {
@@ -104,6 +107,9 @@ namespace eclipse::hacks::Global {
             if (!fmod) return;
             if (enabled && fmod->m_reverbPreset != static_cast<FMODReverbPreset>(0)) {
                 fmod->updateReverb(static_cast<FMODReverbPreset>(0), true);
+            }
+            if (enabled && fmod->m_system) {
+                fmod->m_system->setReverbProperties(0, nullptr);
             }
             bypassReverbOnControl(fmod->m_backgroundMusicChannel, enabled);
             bypassReverbOnControl(fmod->m_reverbChannel, enabled);

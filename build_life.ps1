@@ -44,29 +44,29 @@ cmake -S $lifeSrc -B $lifeBuild -G Ninja `
     -DCMAKE_PREFIX_PATH="$qtRoot" `
     -DCMAKE_C_COMPILER=cl `
     -DCMAKE_CXX_COMPILER=cl
-if ($LASTEXITCODE -ne 0) { throw "CMake configure for RawTrampisLife failed ($LASTEXITCODE)" }
+if ($LASTEXITCODE -ne 0) { throw "CMake configure for RawTrampisLifeCore failed ($LASTEXITCODE)" }
 
 cmake --build $lifeBuild --parallel 4
-if ($LASTEXITCODE -ne 0) { throw "Build for RawTrampisLife failed ($LASTEXITCODE)" }
+if ($LASTEXITCODE -ne 0) { throw "Build for RawTrampisLifeCore failed ($LASTEXITCODE)" }
 
-$exeBuilt = Join-Path $lifeBuild "RawTrampisLife.exe"
-if (-not (Test-Path $exeBuilt)) { throw "Missing $exeBuilt after build" }
+$dllBuilt = Join-Path $lifeBuild "RawTrampisLifeCore.dll"
+if (-not (Test-Path $dllBuilt)) { throw "Missing $dllBuilt after build" }
 
 if (Test-Path $deployDir) {
     Remove-Item -LiteralPath $deployDir -Recurse -Force
 }
 New-Item -ItemType Directory -Force -Path $deployDir | Out-Null
-Copy-Item -LiteralPath $exeBuilt -Destination (Join-Path $deployDir "RawTrampisLife.exe") -Force
+Copy-Item -LiteralPath $dllBuilt -Destination (Join-Path $deployDir "RawTrampisLifeCore.dll") -Force
 
 & (Join-Path $qtRoot "bin\windeployqt6.exe") `
     --release `
     --no-translations `
     --no-compiler-runtime `
     --qmldir (Join-Path $lifeSrc "qml") `
-    (Join-Path $deployDir "RawTrampisLife.exe")
+    (Join-Path $deployDir "RawTrampisLifeCore.dll")
 if ($LASTEXITCODE -ne 0) { throw "windeployqt6 failed ($LASTEXITCODE)" }
 
-# Copy MSVC runtime DLLs if missing so end-users never hit VCRUNTIME140.dll errors
+# Copy MSVC runtime DLLs so end-users never hit VCRUNTIME140.dll errors
 $vcRedist = @("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll", "concrt140.dll")
 $sys32 = Join-Path $env:SystemRoot "System32"
 foreach ($dll in $vcRedist) {
@@ -76,10 +76,7 @@ foreach ($dll in $vcRedist) {
     }
 }
 
-Write-Host "Deployed RawTrampisLife + Qt 6 runtime to: $deployDir"
-Get-ChildItem -Path $deployDir -Recurse | Measure-Object -Property Length -Sum | ForEach-Object {
-    Write-Host ("Total files: {0}, Total size: {1:N2} MB" -f $_.Count, ($_.Sum / 1MB))
-}
+Write-Host "Deployed RawTrampisLifeCore.dll + Qt 6 runtime to: $deployDir"
 
 $lifeZip = Join-Path $project "resources\RawTrampisLife.zip"
 if (Test-Path $lifeZip) {

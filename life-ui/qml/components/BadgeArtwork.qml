@@ -16,10 +16,10 @@ Item {
     property real auraPhase: 0.0
 
     NumberAnimation on auraPhase {
-        running: art.unlocked && !Motion.reduced && (art.rarity === "Legendary" || art.rarity === "Mythic" || art.rarity === "Epic")
+        running: art.unlocked && !Motion.reduced && (art.rarity === "Legendary" || art.rarity === "Mythic" || art.rarity === "Secret" || art.rarity === "Epic")
         from: 0.0
         to: Math.PI * 2
-        duration: art.rarity === "Mythic" ? 5000 : 8000
+        duration: (art.rarity === "Mythic" || art.rarity === "Secret") ? 4600 : 7800
         loops: Animation.Infinite
     }
 
@@ -64,7 +64,7 @@ Item {
             var ink = art.unlocked ? "#F8FAFC" : "#76849B"
 
             // Outer faceted crest frame (octagon or hexagon depending on rarity)
-            var sides = (art.rarity === "Mythic" || art.rarity === "Legendary") ? 8 : 6
+            var sides = (art.rarity === "Mythic" || art.rarity === "Legendary" || art.rarity === "Secret") ? 8 : 6
             var cx = 32, cy = 32, rad = 28
             ctx.beginPath()
             for (var i = 0; i < sides; i++) {
@@ -87,7 +87,7 @@ Item {
             rimGrad.addColorStop(0.5, art.unlocked ? "#FFFFFF" : "#3E4A60")
             rimGrad.addColorStop(1.0, secondary)
             ctx.strokeStyle = rimGrad
-            ctx.lineWidth = art.rarity === "Mythic" ? 2.4 : 1.9
+            ctx.lineWidth = (art.rarity === "Mythic" || art.rarity === "Secret") ? 2.4 : 1.9
             ctx.stroke()
 
             // Inner specular chamfer ring
@@ -97,8 +97,8 @@ Item {
             ctx.lineWidth = 1
             ctx.stroke()
 
-            // Iridescent moving accent arc for Epic/Legendary/Mythic
-            if (art.unlocked && (art.rarity === "Epic" || art.rarity === "Legendary" || art.rarity === "Mythic")) {
+            // Iridescent moving accent arc for Epic/Legendary/Mythic/Secret
+            if (art.unlocked && (art.rarity === "Epic" || art.rarity === "Legendary" || art.rarity === "Mythic" || art.rarity === "Secret")) {
                 ctx.beginPath()
                 ctx.arc(cx, cy, 23.2, art.auraPhase, art.auraPhase + Math.PI * 0.55)
                 ctx.strokeStyle = primary
@@ -270,6 +270,16 @@ Item {
                 ctx.stroke()
                 ctx.beginPath()
                 ctx.moveTo(32, 21); ctx.lineTo(36, 32); ctx.lineTo(32, 43); ctx.lineTo(28, 32); ctx.closePath()
+                ctx.fill()
+            } else if (t === "void_eclipse") {
+                ctx.beginPath()
+                ctx.arc(32, 32, 13.5, 0, Math.PI * 2)
+                ctx.stroke()
+                ctx.beginPath()
+                ctx.ellipse(32, 32, 17, 5.2, -0.5, 0, Math.PI * 2)
+                ctx.stroke()
+                ctx.beginPath()
+                ctx.arc(34, 31, 6.2, 0, Math.PI * 2)
                 ctx.fill()
             } else {
                 // prism_focus default

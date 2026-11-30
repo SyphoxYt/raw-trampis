@@ -7,19 +7,19 @@ Item {
     property int currentIndex: 0
     property var items: [
         { title: "Overview", icon: "overview" },
-        { title: "Levels", icon: "levels" },
+        { title: "Levels",   icon: "levels"   },
         { title: "Activity", icon: "activity" },
-        { title: "Records", icon: "records" },
-        { title: "Badges", icon: "badges" },
-        { title: "History", icon: "history" },
         { title: "Insights", icon: "insights" },
+        { title: "Records",  icon: "records"  },
+        { title: "Vault",    icon: "badges"   },
+        { title: "History",  icon: "history"  },
         { title: "Settings", icon: "settings" }
     ]
 
     signal sectionSelected(int index)
-    signal dragRequested()
+    signal dragDelta(real dx, real dy)
 
-    implicitWidth: 218
+    implicitWidth: 214
 
     GlassSurface {
         anchors.fill: parent
@@ -35,12 +35,27 @@ Item {
             // Brand / Draggable Header inside sidebar
             Item {
                 Layout.fillWidth: true
-                height: 54
+                height: 52
 
                 MouseArea {
+                    id: dragArea
                     anchors.fill: parent
                     acceptedButtons: Qt.LeftButton
-                    onPressed: sidebar.dragRequested()
+                    cursorShape: Qt.SizeAllCursor
+                    property real lastX: 0
+                    property real lastY: 0
+                    onPressed: function(m) {
+                        var pt = mapToItem(null, m.x, m.y)
+                        lastX = pt.x
+                        lastY = pt.y
+                    }
+                    onPositionChanged: function(m) {
+                        if (!pressed) return
+                        var pt = mapToItem(null, m.x, m.y)
+                        sidebar.dragDelta(pt.x - lastX, pt.y - lastY)
+                        lastX = pt.x
+                        lastY = pt.y
+                    }
                 }
 
                 RowLayout {
@@ -50,10 +65,10 @@ Item {
                     Rectangle {
                         width: 36
                         height: 36
-                        radius: 11
+                        radius: Math.max(8, LiquidTheme.radiusControl)
                         gradient: Gradient {
-                            GradientStop { position: 0.0; color: "#7B61FF" }
-                            GradientStop { position: 1.0; color: "#36D1DC" }
+                            GradientStop { position: 0.0; color: LiquidTheme.accentViolet }
+                            GradientStop { position: 1.0; color: LiquidTheme.accentCyan }
                         }
                         border.width: 1
                         border.color: Qt.rgba(1, 1, 1, 0.35)
@@ -74,15 +89,15 @@ Item {
                             font.family: LiquidTheme.displayFont
                             font.pixelSize: 13
                             font.weight: Font.Bold
-                            font.letterSpacing: 1.1
+                            font.letterSpacing: 1.0
                         }
                         Text {
-                            text: "LIFE  v6.0"
+                            text: "LIFE  v6.0.1"
                             color: LiquidTheme.accentCyan
                             font.family: LiquidTheme.bodyFont
                             font.pixelSize: 11
                             font.weight: Font.DemiBold
-                            font.letterSpacing: 0.6
+                            font.letterSpacing: 0.5
                         }
                     }
                 }
@@ -100,10 +115,9 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
-                readonly property real rowHeight: 40
+                readonly property real rowHeight: 39
                 readonly property real rowGap: 4
 
-                // Sliding active glass pill behind selected item
                 Rectangle {
                     id: activePill
                     width: parent.width
@@ -112,11 +126,11 @@ Item {
                     radius: LiquidTheme.radiusControl + 2
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: Qt.rgba(0.35, 0.89, 0.93, 0.24) }
-                        GradientStop { position: 1.0; color: Qt.rgba(0.31, 0.62, 0.98, 0.14) }
+                        GradientStop { position: 0.0; color: Qt.rgba(LiquidTheme.accentCyan.r, LiquidTheme.accentCyan.g, LiquidTheme.accentCyan.b, 0.24) }
+                        GradientStop { position: 1.0; color: Qt.rgba(LiquidTheme.accentBlue.r, LiquidTheme.accentBlue.g, LiquidTheme.accentBlue.b, 0.12) }
                     }
                     border.width: 1
-                    border.color: Qt.rgba(0.55, 0.92, 0.98, 0.40)
+                    border.color: Qt.rgba(LiquidTheme.accentCyan.r, LiquidTheme.accentCyan.g, LiquidTheme.accentCyan.b, 0.45)
 
                     Behavior on y {
                         NumberAnimation {
@@ -125,7 +139,6 @@ Item {
                         }
                     }
 
-                    // Active left specular accent bar
                     Rectangle {
                         width: 3
                         height: 18
@@ -154,7 +167,7 @@ Item {
                                 anchors.fill: parent
                                 radius: LiquidTheme.radiusControl + 2
                                 color: navMouse.containsMouse && !navItem.isCurrent
-                                    ? Qt.rgba(1, 1, 1, 0.07)
+                                    ? (LiquidTheme.isArctic ? Qt.rgba(0, 0, 0, 0.05) : Qt.rgba(1, 1, 1, 0.07))
                                     : "transparent"
                                 Behavior on color { ColorAnimation { duration: Motion.micro } }
                             }
@@ -181,21 +194,20 @@ Item {
                                     Behavior on color { ColorAnimation { duration: Motion.micro } }
                                 }
 
-                                // Live count badge for Badges
                                 Rectangle {
-                                    visible: modelData.icon === "badges"
+                                    visible: modelData.title === "Vault"
                                     radius: 9
-                                    color: Qt.rgba(1, 1, 1, 0.10)
+                                    color: Qt.rgba(LiquidTheme.accentCyan.r, LiquidTheme.accentCyan.g, LiquidTheme.accentCyan.b, 0.14)
                                     border.width: 1
-                                    border.color: Qt.rgba(1, 1, 1, 0.14)
-                                    implicitWidth: badgeCountLbl.implicitWidth + 12
+                                    border.color: Qt.rgba(LiquidTheme.accentCyan.r, LiquidTheme.accentCyan.g, LiquidTheme.accentCyan.b, 0.30)
+                                    implicitWidth: vaultCountLbl.implicitWidth + 12
                                     implicitHeight: 18
 
                                     Text {
-                                        id: badgeCountLbl
+                                        id: vaultCountLbl
                                         anchors.centerIn: parent
                                         text: LifeBackend.unlockedBadgesCount + "/" + LifeBackend.totalBadgesCount
-                                        color: LiquidTheme.textSecondary
+                                        color: LiquidTheme.textPrimary
                                         font.family: LiquidTheme.bodyFont
                                         font.pixelSize: 10
                                         font.weight: Font.DemiBold
@@ -215,10 +227,10 @@ Item {
                 }
             }
 
-            // Live status pill at bottom of sidebar
+            // Live In-Game Status Footer
             GlassSurface {
                 Layout.fillWidth: true
-                height: 52
+                height: 48
                 radius: LiquidTheme.radiusControl + 2
                 elevation: 0
 
@@ -245,7 +257,7 @@ Item {
                     ColumnLayout {
                         spacing: 1
                         Text {
-                            text: "Synced"
+                            text: "In-Game Synced"
                             color: LiquidTheme.textPrimary
                             font.family: LiquidTheme.bodyFont
                             font.pixelSize: 11

@@ -1,6 +1,24 @@
 # RawTrampis Pro — Release History
 
-This changelog records the project’s user-visible changes from v1.0.0 through v6.0.0. The headings use Geode-supported color tags so important fixes and updates are easy to scan.
+This changelog records the project’s user-visible changes from v1.0.0 through v6.0.1. The headings use Geode-supported color tags so important fixes and updates are easy to scan.
+
+## v6.0.1 — In-Game RAWTRAMPIS LIFE, Liquid Glass Redesign, 7 Themes, Insights & Vault
+
+**Brings RAWTRAMPIS LIFE directly inside Geometry Dash via Qt 6 QQuickRenderControl OpenGL offscreen compositing, fixes Ctrl+N and the blur vertex shader, and introduces the iOS 27 Liquid Glass UI with 7 complete themes, Insights analytics, and the RawTrampis Vault.**
+
+### <c-4aa3df>ADDED</c> In-Game Liquid Glass LIFE, Themes, Insights & Vault
+- **In-Game Qt 6 Overlay (RawTrampisLifeCore.dll):** Renders RAWTRAMPIS LIFE directly inside Geometry Dash using QQuickRenderControl + OpenGL FBO compositing with full mouse, wheel, keyboard, and ESC close handling — no external window or focus loss.
+- **iOS 27 Liquid Glass & 7 Complete Themes:** Added Liquid Glass, Midnight, Arctic, Obsidian, Aurora, Neon, and Minimal themes with live ThemePreviewCard previews, custom accent swatches, glass opacity, background intensity, blur intensity, corner radius, and animation intensity controls.
+- **Insights Analytics:** Added a dedicated Insights tab featuring weekly comparisons, Normal vs Practice splits, efficiency metrics, weekday rhythm chart, top level investment, and data-driven gameplay observations.
+- **RawTrampis Vault (Replaces Badges):** Migrated all existing badge progress into the new Vault with 28 collectibles across 7 rarity tiers — including 4 new **Secret** tier collectibles (Flawless Clear, One Tap, Practice Architect, Marathon 500) — plus snapshot backup creation and restoration in Settings.
+
+### <c-40e34a>FIXED</c> Ctrl+N Keybind, Blur Shader, Empty Keybind Warning & Reverb
+- **Ctrl+N Keybind & Modifier Polling:** Fixed keybinds::Manager::init() resetting life.toggle, added KEY_Control/KEY_Shift/KEY_Alt mappings, and added a Win32 GetAsyncKeyState modifier fallback.
+- **Blur Vertex Shader (pp-vert.glsl):** Restored the corrupted 
+esources/Blur/pp-vert.glsl shader so post-processing blur compiles and links cleanly on startup.
+- **Empty Keybind Warning & Reverb:** Guarded setKeybindState() against empty IDs and ensured FMOD reverb properties are cleared when Remove Song Reverb is active.
+
+---
 
 ## v6.0.0 — RAWTRAMPIS LIFE (Qt 6 + QML Liquid Glass) & Reverb Removal Fix
 

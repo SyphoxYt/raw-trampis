@@ -137,5 +137,10 @@ namespace eclipse::life {
         bool m_attemptHasDied = false;
         bool m_attemptHasStarted = false;
         double m_dirtySaveAccum = 0.0;
+
+        // Secret badge milestone flags
+        bool m_secretFlawlessClear = false;
+        bool m_secretOneTap = false;
+        bool m_secretMarathon500 = false;
     };
 }

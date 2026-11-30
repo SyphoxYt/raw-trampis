@@ -4,13 +4,11 @@
 
 #include <QFileSystemWatcher>
 #include <QObject>
+#include <QSet>
 #include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
-#include <QWindow>
-#include <atomic>
 #include <map>
-#include <thread>
 
 namespace lifeui {
     class LifeBackend : public QObject {
@@ -47,24 +45,35 @@ namespace lifeui {
         Q_PROPERTY(BadgesModel* badgesModel READ badgesModel CONSTANT)
         Q_PROPERTY(HistoryModel* historyModel READ historyModel CONSTANT)
 
-        // Badges summary
+        // Vault summary (preserves badge data)
         Q_PROPERTY(int unlockedBadgesCount READ unlockedBadgesCount NOTIFY dataUpdated)
         Q_PROPERTY(int totalBadgesCount READ totalBadgesCount NOTIFY dataUpdated)
         Q_PROPERTY(double badgeCompletionPct READ badgeCompletionPct NOTIFY dataUpdated)
         Q_PROPERTY(QVariantList showcaseBadges READ showcaseBadges NOTIFY dataUpdated)
 
-        // User settings
-        Q_PROPERTY(bool reducedMotion READ reducedMotion WRITE setReducedMotion NOTIFY settingsChanged)
+        // Theme & Appearance preferences (persisted)
+        Q_PROPERTY(QString themeName READ themeName WRITE setThemeName NOTIFY settingsChanged)
+        Q_PROPERTY(QString customAccent READ customAccent WRITE setCustomAccent NOTIFY settingsChanged)
+        Q_PROPERTY(double bgIntensity READ bgIntensity WRITE setBgIntensity NOTIFY settingsChanged)
         Q_PROPERTY(double glassOpacity READ glassOpacity WRITE setGlassOpacity NOTIFY settingsChanged)
+        Q_PROPERTY(double blurIntensity READ blurIntensity WRITE setBlurIntensity NOTIFY settingsChanged)
+        Q_PROPERTY(double animationIntensity READ animationIntensity WRITE setAnimationIntensity NOTIFY settingsChanged)
+        Q_PROPERTY(int cornerRadius READ cornerRadius WRITE setCornerRadius NOTIFY settingsChanged)
+        Q_PROPERTY(bool reducedMotion READ reducedMotion WRITE setReducedMotion NOTIFY settingsChanged)
+
+        // In-Game Overlay viewport & state
+        Q_PROPERTY(int viewportWidth READ viewportWidth NOTIFY viewportChanged)
+        Q_PROPERTY(int viewportHeight READ viewportHeight NOTIFY viewportChanged)
+        Q_PROPERTY(bool panelVisible READ panelVisible NOTIFY panelVisibilityChanged)
         Q_PROPERTY(QString dataPath READ dataPath CONSTANT)
         Q_PROPERTY(QString lastSyncText READ lastSyncText NOTIFY dataUpdated)
 
     public:
         explicit LifeBackend(QString const& dataFilePath, QObject* parent = nullptr);
-        ~LifeBackend() override;
+        ~LifeBackend() override = default;
 
-        void startIpcServer();
-        void attachWindow(QWindow* window);
+        void setViewportSize(int w, int h);
+        void setPanelVisibleState(bool vis);
 
         double totalHours() const { return m_totalPlaytimeSec / 3600.0; }
         double totalDays() const { return m_totalPlaytimeSec / 86400.0; }
@@ -99,10 +108,26 @@ namespace lifeui {
         double badgeCompletionPct() const { return m_totalBadgesCount > 0 ? (100.0 * m_unlockedBadgesCount / m_totalBadgesCount) : 0.0; }
         QVariantList showcaseBadges() const { return m_showcaseBadgesList; }
 
-        bool reducedMotion() const { return m_reducedMotion; }
-        void setReducedMotion(bool val);
+        QString themeName() const { return m_themeName; }
+        void setThemeName(QString const& val);
+        QString customAccent() const { return m_customAccent; }
+        void setCustomAccent(QString const& val);
+        double bgIntensity() const { return m_bgIntensity; }
+        void setBgIntensity(double val);
         double glassOpacity() const { return m_glassOpacity; }
         void setGlassOpacity(double val);
+        double blurIntensity() const { return m_blurIntensity; }
+        void setBlurIntensity(double val);
+        double animationIntensity() const { return m_animationIntensity; }
+        void setAnimationIntensity(double val);
+        int cornerRadius() const { return m_cornerRadius; }
+        void setCornerRadius(int val);
+        bool reducedMotion() const { return m_reducedMotion; }
+        void setReducedMotion(bool val);
+
+        int viewportWidth() const { return m_viewportWidth; }
+        int viewportHeight() const { return m_viewportHeight; }
+        bool panelVisible() const { return m_panelVisible; }
         QString dataPath() const { return m_dataPath; }
         QString lastSyncText() const { return m_lastSyncText; }
 
@@ -112,20 +137,30 @@ namespace lifeui {
         Q_INVOKABLE QVariantList getMilestonesList() const;
         Q_INVOKABLE QVariantList getRecordsList() const;
         Q_INVOKABLE QVariantList getInsightsList() const;
+        Q_INVOKABLE QVariantMap getInsightsComparison() const;
+        Q_INVOKABLE QVariantList getRaritySummary() const;
+        Q_INVOKABLE QVariantList getThemesCatalog() const;
         Q_INVOKABLE void setLevelManualDifficulty(QString const& levelKey, QString const& diffName, int rank, bool isDemon);
         Q_INVOKABLE void toggleShowcaseBadge(QString const& badgeId);
+        Q_INVOKABLE bool createBackupSnapshot();
+        Q_INVOKABLE QVariantList getBackupsList() const;
+        Q_INVOKABLE bool restoreBackupSnapshot(QString const& fileName);
         Q_INVOKABLE bool exportData(QString const& fileUrl);
         Q_INVOKABLE bool importData(QString const& fileUrl);
-        Q_INVOKABLE void notifyWindowHidden();
+        Q_INVOKABLE void notifyPanelHidden();
         Q_INVOKABLE QString formatDuration(double seconds) const;
         Q_INVOKABLE QString formatDate(qint64 unixSec) const;
 
     signals:
         void dataUpdated();
         void settingsChanged();
+        void viewportChanged();
+        void panelVisibilityChanged();
         void toggleRequested();
-        void quitRequested();
+        void openRequested();
+        void closeRequested();
         void statusToast(QString title, QString body);
+        void badgeUnlocked(QVariantMap badgeInfo);
 
     private:
         void loadJson();
@@ -134,9 +169,9 @@ namespace lifeui {
 
         QString m_dataPath;
         QString m_actionsPath;
+        QString m_backupsDir;
         QFileSystemWatcher m_watcher;
         QTimer m_pollTimer;
-        QWindow* m_window = nullptr;
 
         LevelsModel m_levelsModel;
         LevelsFilterModel m_levelsFilter;
@@ -152,6 +187,8 @@ namespace lifeui {
         QVector<LevelEntry> m_allLevels;
         QVector<SessionItem> m_allSessions;
         QVector<BadgeItem> m_allBadges;
+        QSet<QString> m_knownUnlockedIds;
+        bool m_initialLoadDone = false;
         QStringList m_showcaseIds;
         QVariantList m_showcaseBadgesList;
 
@@ -163,6 +200,9 @@ namespace lifeui {
         qint64 m_nightOwlMinutes = 0;
         qint64 m_longestStreak = 0;
         qint64 m_currentStreak = 0;
+        bool m_secretFlawlessClear = false;
+        bool m_secretOneTap = false;
+        bool m_secretMarathon500 = false;
         int m_uniqueLevels = 0;
         int m_completedLevels = 0;
         int m_unlockedBadgesCount = 0;
@@ -180,10 +220,18 @@ namespace lifeui {
         QString m_mostTimeText = "0m";
         QString m_lastSyncText = "Just now";
 
-        bool m_reducedMotion = false;
+        // Persisted Themes & Customization
+        QString m_themeName = "Liquid Glass";
+        QString m_customAccent = "";
+        double m_bgIntensity = 0.85;
         double m_glassOpacity = 0.78;
+        double m_blurIntensity = 1.00;
+        double m_animationIntensity = 1.00;
+        int m_cornerRadius = 18;
+        bool m_reducedMotion = false;
 
-        std::atomic<bool> m_stopIpc{false};
-        std::thread m_ipcThread;
+        int m_viewportWidth = 1280;
+        int m_viewportHeight = 720;
+        bool m_panelVisible = false;
     };
 }

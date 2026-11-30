@@ -1,10 +1,17 @@
+#include <life_core_api.hpp>
+#include <imgui-cocos.hpp>
+#include <imgui.h>
+
 #include <modules/config/config.hpp>
+#include <modules/gui/blur/blur.hpp>
 #include <modules/gui/gui.hpp>
+#include <modules/gui/imgui/imgui.hpp>
 #include <modules/gui/components/button.hpp>
 #include <modules/gui/components/keybind.hpp>
 #include <modules/gui/components/toggle.hpp>
 #include <modules/hack/hack.hpp>
 #include <modules/keybinds/manager.hpp>
+#include <modules/life/LifeOverlay.hpp>
 #include <modules/life/LifeTracker.hpp>
 #include <utils.hpp>
 
@@ -14,16 +21,300 @@
 #include <Geode/modify/MenuLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/ui/Notification.hpp>
+#include <Geode/utils/Keyboard.hpp>
 #include <Geode/utils/file.hpp>
 
+#include <atomic>
 #include <filesystem>
 #include <fstream>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <utility>
 
 #ifdef GEODE_IS_WINDOWS
 #include <windows.h>
 #endif
+
+namespace {
+    static ImTextureID toImTexture(GLuint tex) {
+        #if IMGUI_VERSION_NUM >= 19140
+        return static_cast<ImTextureID>(tex);
+        #else
+        return reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(tex));
+        #endif
+    }
+
+    struct LifeCoreRuntime {
+        #ifdef GEODE_IS_WINDOWS
+        HMODULE module = nullptr;
+        #endif
+        FnLifeCoreInit init = nullptr;
+        FnLifeCoreShutdown shutdown = nullptr;
+        FnLifeCoreSetOpen setOpen = nullptr;
+        FnLifeCoreToggle toggle = nullptr;
+        FnLifeCoreIsVisible isVisible = nullptr;
+        FnLifeCoreNotifyReload notifyReload = nullptr;
+        FnLifeCoreTickRender tickAndRender = nullptr;
+        FnLifeCoreMouseMove sendMouseMove = nullptr;
+        FnLifeCoreMouseButton sendMouseButton = nullptr;
+        FnLifeCoreWheel sendWheel = nullptr;
+        FnLifeCoreKey sendKey = nullptr;
+        FnLifeCoreGetBlur getBlur = nullptr;
+        FnLifeCoreIsTextFocused isTextFocused = nullptr;
+
+        bool loaded = false;
+        bool initialized = false;
+        GLuint glTex = 0;
+        int texW = 0;
+        int texH = 0;
+        bool wasVisible = false;
+        float lastMouseX = -1.f;
+        float lastMouseY = -1.f;
+    };
+
+    LifeCoreRuntime g_core;
+    std::mutex g_unpackMutex;
+    std::atomic<bool> g_unpackInFlight{false};
+
+    std::filesystem::path ensureLifeCoreExtracted() {
+        std::lock_guard lock(g_unpackMutex);
+        std::error_code ec;
+        auto mod = geode::Mod::get();
+        auto saveLifeDir = mod->getSaveDir() / "life";
+        auto saveDll = saveLifeDir / "RawTrampisLifeCore.dll";
+        auto resZip = mod->getResourcesDir() / "RawTrampisLife.zip";
+
+        if (std::filesystem::exists(resZip, ec)) {
+            auto zipSize = std::filesystem::file_size(resZip, ec);
+            auto stampFile = saveLifeDir / ".zip_size";
+            uintmax_t recordedSize = 0;
+            if (std::filesystem::exists(stampFile, ec)) {
+                std::ifstream in(stampFile);
+                in >> recordedSize;
+            }
+            if (!std::filesystem::exists(saveDll, ec) || recordedSize != zipSize) {
+                std::filesystem::create_directories(saveLifeDir, ec);
+                auto res = geode::utils::file::Unzip::intoDir(resZip, saveLifeDir, false);
+                if (res) {
+                    std::ofstream out(stampFile, std::ios::trunc);
+                    out << zipSize;
+                } else {
+                    geode::log::warn("Failed to extract RawTrampisLife.zip: {}", res.unwrapErr());
+                }
+            }
+        }
+
+        if (std::filesystem::exists(saveDll, ec)) return saveLifeDir;
+        auto resLifeDir = mod->getResourcesDir() / "life";
+        if (std::filesystem::exists(resLifeDir / "RawTrampisLifeCore.dll", ec)) return resLifeDir;
+        return {};
+    }
+
+    bool ensureCoreLoadedAndInitialized() {
+        #ifdef GEODE_IS_WINDOWS
+        if (g_core.initialized) return true;
+
+        auto lifeDir = ensureLifeCoreExtracted();
+        if (lifeDir.empty()) {
+            geode::Notification::create("RawTrampisLifeCore.dll not found", geode::NotificationIcon::Error)->show();
+            return false;
+        }
+
+        if (!g_core.loaded) {
+            SetDllDirectoryW(lifeDir.wstring().c_str());
+            auto dllPath = lifeDir / "RawTrampisLifeCore.dll";
+            g_core.module = LoadLibraryW(dllPath.wstring().c_str());
+            SetDllDirectoryW(nullptr);
+            if (!g_core.module) {
+                geode::log::error("LoadLibraryW failed for RawTrampisLifeCore.dll ({})", GetLastError());
+                geode::Notification::create("Failed to load RawTrampis Life runtime", geode::NotificationIcon::Error)->show();
+                return false;
+            }
+
+            g_core.init          = reinterpret_cast<FnLifeCoreInit>(GetProcAddress(g_core.module, "life_core_init"));
+            g_core.shutdown      = reinterpret_cast<FnLifeCoreShutdown>(GetProcAddress(g_core.module, "life_core_shutdown"));
+            g_core.setOpen       = reinterpret_cast<FnLifeCoreSetOpen>(GetProcAddress(g_core.module, "life_core_set_open"));
+            g_core.toggle        = reinterpret_cast<FnLifeCoreToggle>(GetProcAddress(g_core.module, "life_core_toggle"));
+            g_core.isVisible     = reinterpret_cast<FnLifeCoreIsVisible>(GetProcAddress(g_core.module, "life_core_is_visible"));
+            g_core.notifyReload  = reinterpret_cast<FnLifeCoreNotifyReload>(GetProcAddress(g_core.module, "life_core_notify_reload"));
+            g_core.tickAndRender = reinterpret_cast<FnLifeCoreTickRender>(GetProcAddress(g_core.module, "life_core_tick_and_render"));
+            g_core.sendMouseMove = reinterpret_cast<FnLifeCoreMouseMove>(GetProcAddress(g_core.module, "life_core_send_mouse_move"));
+            g_core.sendMouseButton = reinterpret_cast<FnLifeCoreMouseButton>(GetProcAddress(g_core.module, "life_core_send_mouse_button"));
+            g_core.sendWheel     = reinterpret_cast<FnLifeCoreWheel>(GetProcAddress(g_core.module, "life_core_send_wheel"));
+            g_core.sendKey       = reinterpret_cast<FnLifeCoreKey>(GetProcAddress(g_core.module, "life_core_send_key"));
+            g_core.getBlur       = reinterpret_cast<FnLifeCoreGetBlur>(GetProcAddress(g_core.module, "life_core_get_blur_intensity"));
+            g_core.isTextFocused = reinterpret_cast<FnLifeCoreIsTextFocused>(GetProcAddress(g_core.module, "life_core_is_text_input_focused"));
+
+            if (!g_core.init || !g_core.tickAndRender || !g_core.toggle || !g_core.isVisible) {
+                geode::log::error("RawTrampisLifeCore.dll missing required exports");
+                FreeLibrary(g_core.module);
+                g_core.module = nullptr;
+                return false;
+            }
+            g_core.loaded = true;
+        }
+
+        auto dataPath = eclipse::life::LifeTracker::get().getDataPath();
+        if (!g_core.init(dataPath.wstring().c_str(), lifeDir.wstring().c_str())) {
+            geode::log::error("life_core_init() returned false");
+            return false;
+        }
+        g_core.initialized = true;
+        return true;
+        #else
+        return false;
+        #endif
+    }
+
+    int currentQtModsFromImGui(ImGuiIO const& io) {
+        int mods = 0;
+        if (io.KeyShift) mods |= 1;
+        if (io.KeyCtrl)  mods |= 2;
+        if (io.KeyAlt)   mods |= 4;
+        return mods;
+    }
+
+    void syncLifeVisibilityEffects(bool nowVisible) {
+        if (nowVisible && !g_core.wasVisible) {
+            eclipse::utils::updateCursorState(true);
+            ImGuiCocos::get().setVisible(true);
+            float blurMult = g_core.getBlur ? g_core.getBlur() : 1.0f;
+            eclipse::gui::blur::setExternalBlur(true, blurMult);
+        } else if (!nowVisible && g_core.wasVisible) {
+            eclipse::gui::blur::setExternalBlur(false);
+            if (!eclipse::gui::Engine::get().isToggled()) {
+                eclipse::utils::updateCursorState(false);
+            }
+        } else if (nowVisible && g_core.getBlur) {
+            eclipse::gui::blur::setExternalBlur(true, g_core.getBlur());
+        }
+        g_core.wasVisible = nowVisible;
+    }
+}
+
+namespace eclipse::life {
+    bool isOverlayVisible() {
+        return g_core.initialized && g_core.isVisible && g_core.isVisible();
+    }
+
+    void renderOverlayFrame() {
+        if (!g_core.initialized || !g_core.tickAndRender) return;
+        auto& io = ImGui::GetIO();
+        int vw = static_cast<int>(io.DisplaySize.x);
+        int vh = static_cast<int>(io.DisplaySize.y);
+        if (vw <= 0 || vh <= 0) return;
+
+        // Forward mouse hover/drag, clicks, wheel, and keyboard/text cleanly into Qt QML
+        int buttonsMask = 0;
+        if (io.MouseDown[0]) buttonsMask |= 1;
+        if (io.MouseDown[1]) buttonsMask |= 2;
+        if (io.MouseDown[2]) buttonsMask |= 4;
+        int mods = currentQtModsFromImGui(io);
+
+        if (io.MousePos.x >= 0.f && io.MousePos.y >= 0.f) {
+            if (g_core.sendMouseMove && (io.MousePos.x != g_core.lastMouseX || io.MousePos.y != g_core.lastMouseY || buttonsMask != 0)) {
+                g_core.lastMouseX = io.MousePos.x;
+                g_core.lastMouseY = io.MousePos.y;
+                g_core.sendMouseMove(io.MousePos.x, io.MousePos.y, buttonsMask, mods);
+            }
+            if (g_core.sendMouseButton) {
+                for (int b = 0; b < 3; ++b) {
+                    if (ImGui::IsMouseClicked(static_cast<ImGuiMouseButton>(b))) {
+                        g_core.sendMouseButton(io.MousePos.x, io.MousePos.y, b, true, buttonsMask, mods);
+                    }
+                    if (ImGui::IsMouseReleased(static_cast<ImGuiMouseButton>(b))) {
+                        g_core.sendMouseButton(io.MousePos.x, io.MousePos.y, b, false, buttonsMask, mods);
+                    }
+                }
+            }
+            if (g_core.sendWheel && (io.MouseWheel != 0.f || io.MouseWheelH != 0.f)) {
+                g_core.sendWheel(io.MousePos.x, io.MousePos.y, io.MouseWheelH, io.MouseWheel, mods);
+            }
+        }
+
+        // Capture keyboard cleanly so search fields work without typing into GD
+        ImGui::SetNextFrameWantCaptureKeyboard(true);
+        if (g_core.sendKey) {
+            if (!io.InputQueueCharacters.empty()) {
+                for (ImWchar c : io.InputQueueCharacters) {
+                    if (c >= 32) {
+                        wchar_t buf[2] = { static_cast<wchar_t>(c), 0 };
+                        g_core.sendKey(0, true, mods, buf);
+                        g_core.sendKey(0, false, mods, buf);
+                    }
+                }
+                io.InputQueueCharacters.clear();
+            }
+            struct KeyMapEntry { ImGuiKey ik; int qtKey; };
+            static constexpr KeyMapEntry keys[] = {
+                { ImGuiKey_Backspace, 0x01000003 },
+                { ImGuiKey_Delete,    0x01000007 },
+                { ImGuiKey_Enter,     0x01000004 },
+                { ImGuiKey_LeftArrow, 0x01000012 },
+                { ImGuiKey_UpArrow,   0x01000013 },
+                { ImGuiKey_RightArrow,0x01000014 },
+                { ImGuiKey_DownArrow, 0x01000015 },
+                { ImGuiKey_Home,      0x01000010 },
+                { ImGuiKey_End,       0x01000011 },
+                { ImGuiKey_Tab,       0x01000001 }
+            };
+            for (auto const& k : keys) {
+                if (ImGui::IsKeyPressed(k.ik, true)) {
+                    g_core.sendKey(k.qtKey, true, mods, L"");
+                    g_core.sendKey(k.qtKey, false, mods, L"");
+                }
+            }
+            if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_A, false)) {
+                g_core.sendKey(0x41, true, mods, L"a");
+                g_core.sendKey(0x41, false, mods, L"a");
+            }
+        }
+
+        LifeCoreFrame frame{};
+        g_core.tickAndRender(vw, vh, 1.0f, &frame);
+
+        if (frame.dirty && frame.rgba && frame.width > 0 && frame.height > 0) {
+            GLint prevTex = 0;
+            glGetIntegerv(GL_TEXTURE_BINDING_2D, &prevTex);
+            if (!g_core.glTex) {
+                glGenTextures(1, &g_core.glTex);
+                glBindTexture(GL_TEXTURE_2D, g_core.glTex);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            } else {
+                glBindTexture(GL_TEXTURE_2D, g_core.glTex);
+            }
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+            #ifdef GL_UNPACK_ROW_LENGTH
+            glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+            #endif
+            if (g_core.texW != frame.width || g_core.texH != frame.height) {
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, frame.width, frame.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, frame.rgba);
+                g_core.texW = frame.width;
+                g_core.texH = frame.height;
+            } else {
+                glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, frame.width, frame.height, GL_RGBA, GL_UNSIGNED_BYTE, frame.rgba);
+            }
+            glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(prevTex));
+        }
+
+        if (g_core.glTex) {
+            auto* dl = ImGui::GetForegroundDrawList();
+            dl->AddCallback([](const ImDrawList*, const ImDrawCmd*) {
+                glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+            }, nullptr);
+            dl->AddImage(toImTexture(g_core.glTex), ImVec2(0.f, 0.f), io.DisplaySize, ImVec2(0.f, 0.f), ImVec2(1.f, 1.f));
+            dl->AddCallback([](const ImDrawList*, const ImDrawCmd*) {
+                glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+            }, nullptr);
+        }
+
+        syncLifeVisibilityEffects(isOverlayVisible());
+    }
+}
 
 namespace eclipse::hacks::Life {
     namespace {
@@ -61,65 +352,9 @@ namespace eclipse::hacks::Life {
             }
         }
 
-        std::filesystem::path findLifeExecutable() {
-            std::error_code ec;
-            auto saveLifeDir = geode::Mod::get()->getSaveDir() / "life";
-            auto saveExe = saveLifeDir / "RawTrampisLife.exe";
-            auto resZip = geode::Mod::get()->getResourcesDir() / "RawTrampisLife.zip";
-
-            if (std::filesystem::exists(resZip, ec)) {
-                auto zipSize = std::filesystem::file_size(resZip, ec);
-                auto stampFile = saveLifeDir / ".zip_size";
-                uintmax_t recordedSize = 0;
-                if (std::filesystem::exists(stampFile, ec)) {
-                    std::ifstream in(stampFile);
-                    in >> recordedSize;
-                }
-                if (!std::filesystem::exists(saveExe, ec) || recordedSize != zipSize) {
-                    std::filesystem::create_directories(saveLifeDir, ec);
-                    auto res = geode::utils::file::Unzip::intoDir(resZip, saveLifeDir, false);
-                    if (res) {
-                        std::ofstream out(stampFile, std::ios::trunc);
-                        out << zipSize;
-                    } else {
-                        geode::log::warn("Failed to extract RawTrampisLife.zip: {}", res.unwrapErr());
-                    }
-                }
-            }
-
-            if (std::filesystem::exists(saveExe, ec)) return saveExe;
-
-            auto resExe = geode::Mod::get()->getResourcesDir() / "life" / "RawTrampisLife.exe";
-            if (std::filesystem::exists(resExe, ec)) return resExe;
-
-            return {};
-        }
-
-        bool sendPipeCommand(std::string const& cmd) {
-            #ifdef GEODE_IS_WINDOWS
-            HANDLE pipe = CreateFileW(
-                L"\\\\.\\pipe\\RawTrampisLife",
-                GENERIC_WRITE,
-                0,
-                nullptr,
-                OPEN_EXISTING,
-                0,
-                nullptr
-            );
-            if (pipe == INVALID_HANDLE_VALUE) return false;
-            std::string payload = cmd + "\n";
-            DWORD written = 0;
-            BOOL ok = WriteFile(pipe, payload.data(), static_cast<DWORD>(payload.size()), &written, nullptr);
-            CloseHandle(pipe);
-            return ok != FALSE;
-            #else
-            (void)cmd;
-            return false;
-            #endif
-        }
-
         void toggleLifeDashboard() {
-            if (config::get<bool>("life.prevent-during-gameplay", true)) {
+            bool opening = !eclipse::life::isOverlayVisible();
+            if (opening && config::get<bool>("life.prevent-during-gameplay", true)) {
                 if (auto* pl = PlayLayer::get()) {
                     if (!pl->m_isPaused && !pl->m_hasCompletedLevel && !(pl->m_player1 && pl->m_player1->m_isDead)) {
                         geode::Notification::create("Pause to open RawTrampis Life", geode::NotificationIcon::Info)->show();
@@ -128,49 +363,31 @@ namespace eclipse::hacks::Life {
                 }
             }
 
-            life::LifeTracker::get().saveNow(false);
+            eclipse::life::LifeTracker::get().saveNow(false);
 
-            if (sendPipeCommand("TOGGLE")) {
+            if (!ensureCoreLoadedAndInitialized()) {
                 return;
             }
 
-            #ifdef GEODE_IS_WINDOWS
-            auto exePath = findLifeExecutable();
-            if (exePath.empty()) {
-                geode::Notification::create("RawTrampisLife.exe not found", geode::NotificationIcon::Error)->show();
-                return;
+            g_core.toggle();
+            syncLifeVisibilityEffects(eclipse::life::isOverlayVisible());
+            if (auto* renderer = eclipse::gui::imgui::ImGuiRenderer::get()) {
+                renderer->refreshDisplayState();
             }
-
-            auto dataPath = life::LifeTracker::get().getDataPath();
-            std::wstring cmdLine = L"\"" + exePath.wstring() + L"\" --data \"" + dataPath.wstring() + L"\" --show";
-
-            STARTUPINFOW si{};
-            si.cb = sizeof(si);
-            PROCESS_INFORMATION pi{};
-            if (CreateProcessW(
-                exePath.wstring().c_str(),
-                cmdLine.data(),
-                nullptr,
-                nullptr,
-                FALSE,
-                DETACHED_PROCESS,
-                nullptr,
-                exePath.parent_path().wstring().c_str(),
-                &si,
-                &pi
-            )) {
-                CloseHandle(pi.hThread);
-                CloseHandle(pi.hProcess);
-            } else {
-                geode::Notification::create("Failed to launch RawTrampis Life", geode::NotificationIcon::Error)->show();
-            }
-            #endif
         }
     }
 
     class $hack(RawTrampisLife) {
         void init() override {
-            life::LifeTracker::get().init(geode::Mod::get()->getSaveDir());
+            eclipse::life::LifeTracker::get().init(geode::Mod::get()->getSaveDir());
+
+            // Pre-extract Qt 6 runtime asynchronously so Ctrl+N opens instantly
+            if (!g_unpackInFlight.exchange(true)) {
+                std::thread([]() {
+                    ensureLifeCoreExtracted();
+                    g_unpackInFlight = false;
+                }).detach();
+            }
 
             config::setIfEmpty("life.prevent-during-gameplay", true);
             config::setIfEmpty<keybinds::KeybindProps>(
@@ -198,13 +415,6 @@ namespace eclipse::hacks::Life {
                 "life.toggleKey",
                 keybinds::KeybindProps{keybinds::Keys::N, geode::KeyboardModifier::Control}
             );
-            auto menuKey = config::get<keybinds::KeybindProps>(
-                "menu.toggleKey",
-                keybinds::KeybindProps{keybinds::Keys::Tab}
-            );
-            if (initial == menuKey) {
-                geode::log::warn("RawTrampis Life toggle keybind conflicts with menu.toggleKey");
-            }
             toggleKeybind.setKey(initial);
             toggleKeybind.setInitialized(true);
 
@@ -212,15 +422,53 @@ namespace eclipse::hacks::Life {
                 [](keybinds::KeybindProps key) {
                     if (auto kb = keybinds::Manager::get()->getKeybind("life.toggle"); kb.has_value()) {
                         kb->get().setKey(key);
+                        kb->get().setInitialized(key.key != keybinds::Keys::None);
                     }
                 }
             )->setDefaultKey(keybinds::KeybindProps{keybinds::Keys::N, geode::KeyboardModifier::Control});
+        }
+
+        void lateInit() override {
+            auto initial = config::get<keybinds::KeybindProps>(
+                "life.toggleKey",
+                keybinds::KeybindProps{keybinds::Keys::N, geode::KeyboardModifier::Control}
+            );
+            if (initial.key == keybinds::Keys::None) {
+                initial = keybinds::KeybindProps{keybinds::Keys::N, geode::KeyboardModifier::Control};
+                config::set("life.toggleKey", initial);
+            }
+            auto menuKey = config::get<keybinds::KeybindProps>(
+                "menu.toggleKey",
+                keybinds::KeybindProps{keybinds::Keys::Tab}
+            );
+            if (initial == menuKey) {
+                geode::log::warn("RawTrampis Life toggle keybind conflicts with menu.toggleKey");
+            }
+            if (auto kb = keybinds::Manager::get()->getKeybind("life.toggle"); kb.has_value()) {
+                kb->get().setKey(initial);
+                kb->get().setInitialized(true);
+            }
         }
 
         [[nodiscard]] const char* getId() const override { return "RawTrampis Life"; }
     };
 
     REGISTER_HACK(RawTrampisLife)
+
+    // Intercept Escape when LIFE is open so ESC closes LIFE without pausing/quitting GD
+    $execute {
+        geode::KeyboardInputEvent().listen([](geode::KeyboardInputData& event) {
+            if (!eclipse::life::isOverlayVisible()) return geode::ListenerResult::Propagate;
+            if (event.key == cocos2d::KEY_Escape) {
+                if (event.action == geode::KeyboardInputData::Action::Press && g_core.sendKey) {
+                    g_core.sendKey(0x01000000 /* Qt::Key_Escape */, true, 0, L"");
+                    g_core.sendKey(0x01000000, false, 0, L"");
+                }
+                return geode::ListenerResult::Stop;
+            }
+            return geode::ListenerResult::Propagate;
+        }, -5).leak();
+    }
 
     class $modify(LifePlayLayerHook, PlayLayer) {
         bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
@@ -230,7 +478,7 @@ namespace eclipse::hacks::Life {
             if (level) {
                 auto [diffName, diffRank] = resolveDifficulty(level);
                 bool isDemon = level->m_demon.value() > 0;
-                life::LifeTracker::get().onLevelEnter(
+                eclipse::life::LifeTracker::get().onLevelEnter(
                     level->m_levelID.value(),
                     level->m_levelName,
                     level->m_creatorName,
@@ -239,7 +487,7 @@ namespace eclipse::hacks::Life {
                     isDemon,
                     level->isPlatformer()
                 );
-                life::LifeTracker::get().onAttemptStart(m_isPracticeMode);
+                eclipse::life::LifeTracker::get().onAttemptStart(m_isPracticeMode);
             }
             return true;
         }
@@ -247,7 +495,7 @@ namespace eclipse::hacks::Life {
         void postUpdate(float dt) override {
             PlayLayer::postUpdate(dt);
             if (!m_isPaused && !m_hasCompletedLevel && m_player1 && !m_player1->m_isDead) {
-                life::LifeTracker::get().onActiveGameplayTick(
+                eclipse::life::LifeTracker::get().onActiveGameplayTick(
                     static_cast<double>(dt),
                     static_cast<double>(this->getCurrentPercent()),
                     m_isPracticeMode
@@ -260,7 +508,7 @@ namespace eclipse::hacks::Life {
             PlayLayer::destroyPlayer(player, object);
             bool isDeadNow = m_player1 && m_player1->m_isDead;
             if (!wasDead && isDeadNow) {
-                life::LifeTracker::get().onPlayerDeath(
+                eclipse::life::LifeTracker::get().onPlayerDeath(
                     static_cast<double>(this->getCurrentPercent()),
                     m_isPracticeMode
                 );
@@ -269,30 +517,42 @@ namespace eclipse::hacks::Life {
 
         void resetLevel() override {
             PlayLayer::resetLevel();
-            life::LifeTracker::get().onAttemptStart(m_isPracticeMode);
+            eclipse::life::LifeTracker::get().onAttemptStart(m_isPracticeMode);
         }
 
         void levelComplete() {
             PlayLayer::levelComplete();
-            life::LifeTracker::get().onLevelComplete(m_isPracticeMode);
+            eclipse::life::LifeTracker::get().onLevelComplete(m_isPracticeMode);
+            if (g_core.initialized && g_core.notifyReload) {
+                g_core.notifyReload();
+            }
         }
 
         void onQuit() {
-            life::LifeTracker::get().onLevelExit();
+            eclipse::life::LifeTracker::get().onLevelExit();
+            if (g_core.initialized && g_core.notifyReload) {
+                g_core.notifyReload();
+            }
             PlayLayer::onQuit();
         }
     };
 }
 
 $on_game(Exiting) {
-    eclipse::life::LifeTracker::get().shutdown();
+    if (g_core.glTex) {
+        glDeleteTextures(1, &g_core.glTex);
+        g_core.glTex = 0;
+    }
+    if (g_core.initialized && g_core.shutdown) {
+        g_core.shutdown();
+        g_core.initialized = false;
+    }
     #ifdef GEODE_IS_WINDOWS
-    HANDLE pipe = CreateFileW(L"\\\\.\\pipe\\RawTrampisLife", GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
-    if (pipe != INVALID_HANDLE_VALUE) {
-        const char* quit = "QUIT\n";
-        DWORD written = 0;
-        WriteFile(pipe, quit, 5, &written, nullptr);
-        CloseHandle(pipe);
+    if (g_core.module) {
+        FreeLibrary(g_core.module);
+        g_core.module = nullptr;
+        g_core.loaded = false;
     }
     #endif
+    eclipse::life::LifeTracker::get().shutdown();
 }

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(RawTrampisLife VERSION 6.0.0 LANGUAGES CXX)
+project(RawTrampisLife VERSION 6.0.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -9,6 +9,7 @@ set(CMAKE_AUTORCC ON)
 find_package(Qt6 REQUIRED COMPONENTS
     Core
     Gui
+    OpenGL
     Quick
     QuickControls2
     QuickLayouts
@@ -18,15 +19,18 @@ find_package(Qt6 REQUIRED COMPONENTS
 qt_standard_project_setup(REQUIRES 6.5)
 qt_policy(SET QTP0004 NEW)
 
-qt_add_executable(RawTrampisLife
-    WIN32
-    src/main.cpp
+qt_add_library(RawTrampisLifeCore SHARED
+    src/LifeRuntime.cpp
     src/LifeBackend.hpp
     src/LifeBackend.cpp
     src/LifeModels.hpp
     src/LifeModels.cpp
-    src/WindowBlur.hpp
-    src/WindowBlur.cpp
+    ../include/life_core_api.hpp
+)
+
+set_target_properties(RawTrampisLifeCore PROPERTIES
+    PREFIX ""
+    OUTPUT_NAME "RawTrampisLifeCore"
 )
 
 set_source_files_properties(
@@ -35,7 +39,7 @@ set_source_files_properties(
     PROPERTIES QT_QML_SINGLETON_TYPE TRUE
 )
 
-qt_add_qml_module(RawTrampisLife
+qt_add_qml_module(RawTrampisLifeCore
     URI RawTrampis.Life
     VERSION 1.0
     QML_FILES
@@ -54,26 +58,28 @@ qt_add_qml_module(RawTrampisLife
         qml/components/BadgeArtwork.qml
         qml/components/BadgeCard.qml
         qml/components/BadgeDetailModal.qml
+        qml/components/ThemePreviewCard.qml
         qml/components/ToastBanner.qml
         qml/views/OverviewView.qml
         qml/views/LevelsView.qml
         qml/views/ActivityView.qml
-        qml/views/RecordsView.qml
-        qml/views/BadgesView.qml
-        qml/views/HistoryView.qml
         qml/views/InsightsView.qml
+        qml/views/RecordsView.qml
+        qml/views/VaultView.qml
+        qml/views/HistoryView.qml
         qml/views/SettingsView.qml
 )
 
-target_compile_definitions(RawTrampisLife PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_compile_definitions(RawTrampisLifeCore PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 
-target_link_libraries(RawTrampisLife PRIVATE
+target_link_libraries(RawTrampisLifeCore PRIVATE
     Qt6::Core
     Qt6::Gui
+    Qt6::OpenGL
     Qt6::Quick
     Qt6::QuickControls2
     Qt6::QuickLayouts
     Qt6::Svg
-    dwmapi
+    opengl32
     user32
 )

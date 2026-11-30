@@ -122,6 +122,9 @@ namespace eclipse::keybinds {
             case KEY_Down: return Keys::Down;
             case KEY_Left: return Keys::Left;
             case KEY_Right: return Keys::Right;
+            case KEY_Shift: return Keys::LeftShift;
+            case KEY_Control: return Keys::LeftControl;
+            case KEY_Alt: return Keys::LeftAlt;
             case KEY_LeftShift: return Keys::LeftShift;
             case KEY_LeftControl: return Keys::LeftControl;
             case KEY_LeftMenu: return Keys::LeftAlt;

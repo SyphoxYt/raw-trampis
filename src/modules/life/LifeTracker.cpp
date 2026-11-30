@@ -207,6 +207,9 @@ namespace eclipse::life {
         m_attemptHasDied = false;
         m_totalAttempts += 1;
         m_activeSession.attempts += 1;
+        if (m_activeSession.attempts >= 500) {
+            m_secretMarathon500 = true;
+        }
 
         auto& day = m_daily[currentDateString()];
         day.date = currentDateString();
@@ -249,6 +252,12 @@ namespace eclipse::life {
         m_activeSession.bestPct = 100.0;
         if (!isPractice) {
             m_activeSession.completed = true;
+            if (m_activeSession.deaths == 0) {
+                m_secretFlawlessClear = true;
+            }
+            if (m_activeSession.attempts <= 1) {
+                m_secretOneTap = true;
+            }
         }
 
         if (auto it = m_levels.find(m_activeLevelKey); it != m_levels.end()) {
@@ -467,6 +476,7 @@ namespace eclipse::life {
         int demonCompleted = 0;
         int extremeCompleted = 0;
         double maxLevelHours = 0.0;
+        double totalPracticeSec = 0.0;
         int64_t maxLevelAttempts = 0;
         int64_t maxLevelDeaths = 0;
 
@@ -476,6 +486,7 @@ namespace eclipse::life {
                 if (lvl.isDemon) demonCompleted++;
                 if (lvl.difficultyRank >= 11) extremeCompleted++; // Extreme Demon = 11
             }
+            totalPracticeSec += lvl.practicePlaytimeSec;
             maxLevelHours = std::max(maxLevelHours, lvl.totalPlaytimeSec / 3600.0);
             maxLevelAttempts = std::max(maxLevelAttempts, lvl.attempts);
             maxLevelDeaths = std::max(maxLevelDeaths, lvl.deaths);
@@ -514,6 +525,12 @@ namespace eclipse::life {
         unlock("lvl_breakthrough_100k_att", m_totalAttempts >= 100000);
         unlock("lvl_unbreakable_2k_deaths", maxLevelDeaths >= 2000);
         unlock("lvl_explorer_50", static_cast<int>(m_levels.size()) >= 50);
+
+        // SECRET / SPECIAL VAULT ACHIEVEMENTS
+        unlock("secret_flawless_clear", m_secretFlawlessClear);
+        unlock("secret_one_tap", m_secretOneTap);
+        unlock("secret_practice_architect", (totalPracticeSec / 60.0) >= 100.0);
+        unlock("secret_marathon_500", m_secretMarathon500);
     }
 
     void LifeTracker::loadLocked() {
@@ -534,6 +551,9 @@ namespace eclipse::life {
             m_longestStreakDays = root["longestStreakDays"].asInt().unwrapOr(0);
             m_currentStreakDays = root["currentStreakDays"].asInt().unwrapOr(0);
             m_lastActiveDate = root["lastActiveDate"].asString().unwrapOrDefault();
+            m_secretFlawlessClear = root["secretFlawlessClear"].asBool().unwrapOr(false);
+            m_secretOneTap = root["secretOneTap"].asBool().unwrapOr(false);
+            m_secretMarathon500 = root["secretMarathon500"].asBool().unwrapOr(false);
 
             if (auto lvls = root["levels"].asArray(); lvls.isOk()) {
                 for (auto const& item : lvls.unwrap()) {
@@ -657,6 +677,9 @@ namespace eclipse::life {
         root["longestStreakDays"] = m_longestStreakDays;
         root["currentStreakDays"] = m_currentStreakDays;
         root["lastActiveDate"] = m_lastActiveDate;
+        root["secretFlawlessClear"] = m_secretFlawlessClear;
+        root["secretOneTap"] = m_secretOneTap;
+        root["secretMarathon500"] = m_secretMarathon500;
 
         std::vector<matjson::Value> lvls;
         lvls.reserve(m_levels.size());

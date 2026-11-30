@@ -23,11 +23,15 @@ GlassSurface {
     }
 
     function cellColor(intensity, isHov) {
-        if (intensity <= 0.01) return isHov ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.055)
-        if (intensity < 0.40) return Qt.rgba(0.24, 0.72, 0.78, isHov ? 0.58 : 0.40)
-        if (intensity < 0.65) return Qt.rgba(0.28, 0.85, 0.84, isHov ? 0.78 : 0.62)
-        if (intensity < 0.85) return Qt.rgba(0.35, 0.90, 0.92, isHov ? 0.94 : 0.82)
-        return Qt.rgba(0.42, 0.96, 0.80, 1.0)
+        if (intensity <= 0.01) {
+            return LiquidTheme.isArctic
+                ? (isHov ? Qt.rgba(0.06, 0.12, 0.24, 0.22) : Qt.rgba(0.06, 0.12, 0.24, 0.09))
+                : (isHov ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.055))
+        }
+        var c = LiquidTheme.accentCyan
+        var a = intensity < 0.40 ? 0.36 : (intensity < 0.65 ? 0.56 : (intensity < 0.85 ? 0.78 : 0.96))
+        if (isHov) a = Math.min(1.0, a + 0.18)
+        return Qt.rgba(c.r, c.g, c.b, a)
     }
 
     ColumnLayout {

@@ -1,74 +1,90 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Window
 import RawTrampis.Life
 
-Window {
+Item {
     id: root
 
-    width: 1180
-    height: 760
-    minimumWidth: 860
-    minimumHeight: 560
-    visible: false
-    color: "transparent"
-    title: "RAWTRAMPIS LIFE"
-    flags: Qt.Window | Qt.FramelessWindowHint
+    width: LifeBackend.viewportWidth
+    height: LifeBackend.viewportHeight
+    focus: true
+
+    Keys.onPressed: function(ev) {
+        if (ev.key === Qt.Key_Escape && LifeBackend.panelVisible) {
+            if (badgeModal.isOpen) badgeModal.close()
+            else root.closeDashboard()
+            ev.accepted = true
+        }
+    }
 
     property int currentSection: 0
     property bool isClosing: false
+    property bool isMinimized: false
+    property bool isMaximized: false
     property real panelProgress: 0.0
-    readonly property int resizeMargin: 7
+
+    // Floating Panel geometry inside Geometry Dash viewport
+    property real panelX: 50
+    property real panelY: 30
+    property real panelW: 1060
+    property real panelH: 660
+    property bool _posInitialized: false
+
+    readonly property int resizeMargin: 8
     readonly property var sectionTitles: [
         "Career Overview",
         "Levels Library",
         "Activity & Streaks",
-        "Personal Records",
-        "Badges Archive",
-        "Session History",
         "Personal Insights",
-        "Settings & Storage"
+        "Personal Records",
+        "RawTrampis Vault",
+        "Session History",
+        "Themes & Settings"
     ]
+
+    function clampPanelBounds() {
+        var vw = Math.max(840, root.width)
+        var vh = Math.max(540, root.height)
+        if (!_posInitialized) {
+            panelW = Math.min(1120, Math.round(vw * 0.86))
+            panelH = Math.min(720, Math.round(vh * 0.86))
+            panelX = Math.round((vw - panelW) / 2)
+            panelY = Math.round((vh - panelH) / 2)
+            _posInitialized = true
+            return
+        }
+        panelW = Math.max(760, Math.min(vw - 24, panelW))
+        panelH = Math.max(480, Math.min(vh - 24, panelH))
+        panelX = Math.max(12, Math.min(vw - panelW - 12, panelX))
+        panelY = Math.max(12, Math.min(vh - panelH - 12, panelY))
+    }
+
+    onWidthChanged: clampPanelBounds()
+    onHeightChanged: clampPanelBounds()
+    Component.onCompleted: clampPanelBounds()
 
     function openDashboard() {
         closeFinishTimer.stop()
         isClosing = false
-        if (root.visibility === Window.Minimized) {
-            root.showNormal()
-            root.raise()
-            root.requestActivate()
-            return
-        }
-        if (!visible) {
-            if (x <= 0 && y <= 0 && Screen.width > width && Screen.height > height) {
-                x = Math.round((Screen.width - width) / 2)
-                y = Math.round((Screen.height - height) / 2)
-            }
-            visible = true
-            panelProgress = Motion.reduced ? 1.0 : 0.0
-        }
-        if (!Motion.reduced) {
+        isMinimized = false
+        clampPanelBounds()
+        if (Motion.reduced) {
+            panelProgress = 1.0
+        } else {
             panelAnim.stop()
             panelAnim.to = 1.0
             panelAnim.start()
-        } else {
-            panelProgress = 1.0
         }
-        root.raise()
-        root.requestActivate()
     }
 
     function closeDashboard() {
-        if (!visible || isClosing) return
-        if (badgeModal.isOpen) {
-            badgeModal.close()
-        }
+        if (isClosing) return
+        if (badgeModal.isOpen) badgeModal.close()
         isClosing = true
         if (Motion.reduced) {
             panelProgress = 0.0
-            root.visible = false
-            root.isClosing = false
-            LifeBackend.notifyWindowHidden()
+            isClosing = false
+            LifeBackend.notifyPanelHidden()
         } else {
             panelAnim.stop()
             panelAnim.to = 0.0
@@ -78,18 +94,13 @@ Window {
     }
 
     function toggleFromShortcut() {
-        if (!visible || isClosing || root.visibility === Window.Minimized) {
+        if (!LifeBackend.panelVisible || isClosing) {
+            LifeBackend.setPanelVisibleState(true)
             openDashboard()
+        } else if (isMinimized) {
+            isMinimized = false
         } else {
             closeDashboard()
-        }
-    }
-
-    function toggleMaximize() {
-        if (root.visibility === Window.Maximized) {
-            root.showNormal()
-        } else {
-            root.showMaximized()
         }
     }
 
@@ -105,102 +116,182 @@ Window {
         id: closeFinishTimer
         interval: Motion.standard
         onTriggered: {
-            root.visible = false
             root.isClosing = false
-            LifeBackend.notifyWindowHidden()
+            root.isMinimized = false
+            LifeBackend.notifyPanelHidden()
         }
+    }
+
+    // Unlock celebration auto-hide timer
+    property var unlockToastData: null
+    Timer {
+        id: unlockCelebrateTimer
+        interval: 4200
+        onTriggered: root.unlockToastData = null
     }
 
     Connections {
         target: LifeBackend
-        function onToggleRequested() {
-            root.toggleFromShortcut()
+        function onOpenRequested() { root.openDashboard() }
+        function onCloseRequested() { root.closeDashboard() }
+        function onToggleRequested() { root.toggleFromShortcut() }
+        function onStatusToast(title, body) { toastBanner.show(title, body) }
+        function onBadgeUnlocked(badgeInfo) {
+            root.unlockToastData = badgeInfo
+            unlockCelebrateTimer.restart()
         }
-        function onStatusToast(title, body) {
-            toastBanner.show(title, body)
-        }
-    }
-
-    Shortcut {
-        sequences: ["Ctrl+N"]
-        context: Qt.ApplicationShortcut
-        enabled: root.visible
-        onActivated: root.toggleFromShortcut()
     }
 
     Shortcut {
         sequence: "Escape"
         context: Qt.ApplicationShortcut
-        enabled: root.visible
+        enabled: LifeBackend.panelVisible
         onActivated: {
             if (badgeModal.isOpen) badgeModal.close()
             else root.closeDashboard()
         }
     }
 
-    // Main Floating iOS 27 Liquid Glass Desktop Panel
+    // Subtle full-screen dimming veil inside GD when open (not minimized)
+    Rectangle {
+        anchors.fill: parent
+        visible: !root.isMinimized && root.panelProgress > 0.01
+        color: LiquidTheme.isArctic ? Qt.rgba(0.05, 0.10, 0.18, 0.20) : Qt.rgba(0.01, 0.02, 0.04, 0.34)
+        opacity: root.panelProgress
+    }
+
+    // Minimized Floating Capsule inside Geometry Dash
+    GlassSurface {
+        visible: root.isMinimized && root.panelProgress > 0.01
+        width: 340
+        height: 48
+        x: Math.round((root.width - width) / 2)
+        y: Math.max(16, root.height - height - 22)
+        radius: LiquidTheme.radiusPill
+        elevation: 3
+        opacity: root.panelProgress
+        accentGlow: Qt.rgba(LiquidTheme.accentCyan.r, LiquidTheme.accentCyan.g, LiquidTheme.accentCyan.b, 0.22)
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 16
+            anchors.rightMargin: 10
+            spacing: 10
+
+            Rectangle {
+                width: 8
+                height: 8
+                radius: 4
+                color: LiquidTheme.accentCyan
+            }
+
+            Text {
+                Layout.fillWidth: true
+                text: "RAWTRAMPIS LIFE · Minimized"
+                color: LiquidTheme.textPrimary
+                font.family: LiquidTheme.displayFont
+                font.pixelSize: 12
+                font.weight: Font.DemiBold
+            }
+
+            LiquidButton {
+                compact: true
+                primary: true
+                text: "Restore"
+                onClicked: root.isMinimized = false
+            }
+
+            LiquidButton {
+                compact: true
+                iconName: "close"
+                onClicked: root.closeDashboard()
+            }
+        }
+    }
+
+    // Main In-Game Floating Liquid Glass Panel Window
     Item {
         id: panelFrame
-        anchors.fill: parent
+
+        readonly property real targetX: root.isMaximized ? 18 : root.panelX
+        readonly property real targetY: root.isMaximized ? 18 : root.panelY
+        readonly property real targetW: root.isMaximized ? Math.max(820, root.width - 36) : root.panelW
+        readonly property real targetH: root.isMaximized ? Math.max(520, root.height - 36) : root.panelH
+
+        visible: !root.isMinimized && root.panelProgress > 0.01
+        x: targetX
+        y: targetY
+        width: targetW
+        height: targetH
         opacity: root.panelProgress
         scale: Motion.reduced ? 1.0 : (0.94 + 0.06 * root.panelProgress)
         transform: Translate { y: Motion.reduced ? 0 : (1.0 - root.panelProgress) * 14 }
 
-        // Outer translucent panel shell
+        // Outer ambient panel shadow
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: -3
+            anchors.topMargin: 8
+            anchors.bottomMargin: -10
+            radius: LiquidTheme.radiusWindow + 4
+            color: Qt.rgba(0, 0, 0, LiquidTheme.isArctic ? 0.20 : 0.44)
+        }
+
+        // Translucent Glass Shell
         Rectangle {
             id: shellBg
             anchors.fill: parent
-            radius: root.visibility === Window.Maximized ? 0 : LiquidTheme.radiusWindow
+            radius: LiquidTheme.radiusWindow
             clip: true
             color: LiquidTheme.windowBase
-            border.width: root.visibility === Window.Maximized ? 0 : 1.2
+            border.width: 1.2
             border.color: LiquidTheme.borderBright
 
-            // Ambient iOS 27 Liquid Prism Mesh Orbs inside panel background
+            // Dynamic Theme Aurora Mesh Orbs
             Rectangle {
-                width: 520
-                height: 520
-                radius: 260
-                x: -140 + (root.currentSection * 28)
-                y: -160
-                opacity: 0.24
+                width: 500
+                height: 500
+                radius: 250
+                x: -130 + (root.currentSection * 24)
+                y: -150
+                opacity: LiquidTheme.isMinimal ? 0.0 : (LiquidTheme.isArctic ? 0.34 : 0.24)
                 gradient: Gradient {
-                    GradientStop { position: 0.0; color: "#36D1DC" }
-                    GradientStop { position: 0.6; color: Qt.rgba(0.21, 0.82, 0.86, 0.08) }
+                    GradientStop { position: 0.0; color: LiquidTheme.orbColor1 }
+                    GradientStop { position: 0.65; color: Qt.rgba(LiquidTheme.orbColor1.r, LiquidTheme.orbColor1.g, LiquidTheme.orbColor1.b, 0.08) }
                     GradientStop { position: 1.0; color: "transparent" }
                 }
-                Behavior on x { NumberAnimation { duration: 700; easing.type: Easing.OutCubic } }
+                Behavior on x { NumberAnimation { duration: Motion.standard + 250; easing.type: Easing.OutCubic } }
             }
 
             Rectangle {
-                width: 560
-                height: 560
-                radius: 280
-                x: parent.width - 340 - (root.currentSection * 22)
-                y: parent.height - 340
-                opacity: 0.22
+                width: 540
+                height: 540
+                radius: 270
+                x: parent.width - 330 - (root.currentSection * 20)
+                y: parent.height - 320
+                opacity: LiquidTheme.isMinimal ? 0.0 : (LiquidTheme.isArctic ? 0.30 : 0.22)
                 gradient: Gradient {
-                    GradientStop { position: 0.0; color: "#7B61FF" }
-                    GradientStop { position: 0.6; color: Qt.rgba(0.48, 0.38, 1.0, 0.08) }
+                    GradientStop { position: 0.0; color: LiquidTheme.orbColor2 }
+                    GradientStop { position: 0.65; color: Qt.rgba(LiquidTheme.orbColor2.r, LiquidTheme.orbColor2.g, LiquidTheme.orbColor2.b, 0.08) }
                     GradientStop { position: 1.0; color: "transparent" }
                 }
-                Behavior on x { NumberAnimation { duration: 700; easing.type: Easing.OutCubic } }
+                Behavior on x { NumberAnimation { duration: Motion.standard + 250; easing.type: Easing.OutCubic } }
             }
 
-            // Inner specular top glaze across panel
+            // Inner specular top glaze
             Rectangle {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
-                height: 120
+                height: 110
                 radius: shellBg.radius
                 gradient: Gradient {
-                    GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.11) }
+                    GradientStop { position: 0.0; color: LiquidTheme.innerSheenTop }
                     GradientStop { position: 1.0; color: "transparent" }
                 }
             }
 
-            // Main Split Layout: Sidebar Rail + Right Workspace Panel
+            // Main Split Layout: Sidebar Rail + Right Content
             RowLayout {
                 anchors.fill: parent
                 anchors.margins: 16
@@ -215,10 +306,13 @@ Window {
                             viewFade.restart()
                         }
                     }
-                    onDragRequested: root.startSystemMove()
+                    onDragDelta: function(dx, dy) {
+                        if (root.isMaximized) return
+                        root.panelX = Math.max(12, Math.min(root.width - root.panelW - 12, root.panelX + dx))
+                        root.panelY = Math.max(12, Math.min(root.height - root.panelH - 12, root.panelY + dy))
+                    }
                 }
 
-                // Right Content Column
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -232,12 +326,26 @@ Window {
                         radius: LiquidTheme.radiusHero
                         elevation: 1
 
-                        // Full-width drag surface behind controls
                         MouseArea {
                             anchors.fill: parent
                             acceptedButtons: Qt.LeftButton
-                            onPressed: root.startSystemMove()
-                            onDoubleClicked: root.toggleMaximize()
+                            cursorShape: root.isMaximized ? Qt.ArrowCursor : Qt.SizeAllCursor
+                            property real lastX: 0
+                            property real lastY: 0
+                            onPressed: function(m) {
+                                var pt = mapToItem(root, m.x, m.y)
+                                lastX = pt.x
+                                lastY = pt.y
+                            }
+                            onPositionChanged: function(m) {
+                                if (!pressed || root.isMaximized) return
+                                var pt = mapToItem(root, m.x, m.y)
+                                root.panelX = Math.max(12, Math.min(root.width - root.panelW - 12, root.panelX + (pt.x - lastX)))
+                                root.panelY = Math.max(12, Math.min(root.height - root.panelH - 12, root.panelY + (pt.y - lastY)))
+                                lastX = pt.x
+                                lastY = pt.y
+                            }
+                            onDoubleClicked: root.isMaximized = !root.isMaximized
                         }
 
                         RowLayout {
@@ -256,7 +364,7 @@ Window {
                                     font.weight: Font.Bold
                                 }
                                 Text {
-                                    text: "Ctrl+N to toggle  ·  Drag bar to move  ·  Edges to resize"
+                                    text: "Ctrl+N / Esc to toggle  ·  Drag header to move  ·  Edges to resize"
                                     color: LiquidTheme.textMuted
                                     font.family: LiquidTheme.bodyFont
                                     font.pixelSize: 10
@@ -275,7 +383,6 @@ Window {
                                 }
                             }
 
-                            // Window Chrome Controls: Minimize, Maximize/Restore, Close
                             GlassSurface {
                                 radius: LiquidTheme.radiusPill
                                 elevation: 0
@@ -292,7 +399,7 @@ Window {
                                         width: 30
                                         height: 26
                                         iconName: "minimize"
-                                        onClicked: root.showMinimized()
+                                        onClicked: root.isMinimized = true
                                     }
 
                                     LiquidButton {
@@ -300,7 +407,7 @@ Window {
                                         width: 30
                                         height: 26
                                         iconName: "maximize"
-                                        onClicked: root.toggleMaximize()
+                                        onClicked: root.isMaximized = !root.isMaximized
                                     }
 
                                     LiquidButton {
@@ -316,7 +423,7 @@ Window {
                         }
                     }
 
-                    // Active View Stage with smooth transition animation
+                    // Active View Stage
                     Item {
                         id: viewStage
                         Layout.fillWidth: true
@@ -349,23 +456,23 @@ Window {
                             }
                             LevelsView {}
                             ActivityView {}
+                            InsightsView {}
                             RecordsView {}
-                            BadgesView {
+                            VaultView {
                                 onBadgeSelected: function(data) {
                                     badgeModal.openWith(data)
                                 }
                             }
                             HistoryView {}
-                            InsightsView {}
                             SettingsView {}
                         }
                     }
                 }
             }
 
-            // Subtle Resize Grip visual mark in bottom-right corner
+            // Corner Resize Visual Grip
             Canvas {
-                visible: root.visibility !== Window.Maximized
+                visible: !root.isMaximized
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 anchors.rightMargin: 8
@@ -376,7 +483,7 @@ Window {
                 onPaint: {
                     var ctx = getContext("2d")
                     ctx.reset()
-                    ctx.strokeStyle = "#DCE6F5"
+                    ctx.strokeStyle = LiquidTheme.textSecondary.toString()
                     ctx.lineWidth = 1.4
                     ctx.lineCap = "round"
                     ctx.beginPath()
@@ -386,102 +493,219 @@ Window {
                 }
             }
 
-            // Toast Notification Overlay
+            // Toast Notification
             ToastBanner {
                 id: toastBanner
                 anchors.top: parent.top
                 anchors.horizontalCenter: parent.horizontalCenter
-                anchors.topMargin: 18
+                anchors.topMargin: 16
                 z: 40
             }
 
-            // Full Badge Detail Modal
+            // Vault Achievement Unlock Reveal Banner
+            GlassSurface {
+                visible: root.unlockToastData !== null
+                anchors.bottom: parent.bottom
+                anchors.right: parent.right
+                anchors.margins: 22
+                width: 340
+                height: 78
+                radius: LiquidTheme.radiusCard
+                elevation: 3
+                z: 45
+                accentGlow: root.unlockToastData
+                    ? Qt.rgba(LiquidTheme.rarityPrimary(root.unlockToastData.rarity).r,
+                              LiquidTheme.rarityPrimary(root.unlockToastData.rarity).g,
+                              LiquidTheme.rarityPrimary(root.unlockToastData.rarity).b, 0.28)
+                    : Qt.rgba(0, 0, 0, 0)
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: 12
+                    spacing: 12
+                    BadgeArtwork {
+                        size: 52
+                        artType: root.unlockToastData ? root.unlockToastData.artType : "prism_focus"
+                        rarity: root.unlockToastData ? root.unlockToastData.rarity : "Common"
+                        unlocked: true
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        Text {
+                            text: root.unlockToastData ? ("VAULT UNLOCK · " + root.unlockToastData.rarity.toUpperCase()) : ""
+                            color: root.unlockToastData ? LiquidTheme.rarityPrimary(root.unlockToastData.rarity) : LiquidTheme.accentCyan
+                            font.family: LiquidTheme.bodyFont
+                            font.pixelSize: 10
+                            font.weight: Font.Bold
+                        }
+                        Text {
+                            text: root.unlockToastData ? root.unlockToastData.name : ""
+                            color: LiquidTheme.textPrimary
+                            font.family: LiquidTheme.displayFont
+                            font.pixelSize: 14
+                            font.weight: Font.Bold
+                            elide: Text.ElideRight
+                        }
+                        Text {
+                            text: root.unlockToastData ? root.unlockToastData.description : ""
+                            color: LiquidTheme.textSecondary
+                            font.family: LiquidTheme.bodyFont
+                            font.pixelSize: 11
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                        }
+                    }
+                }
+            }
+
+            // Vault Detail Modal
             BadgeDetailModal {
                 id: badgeModal
                 z: 50
             }
         }
 
-        // 8-Way Frameless Panel Resize Edges & Corners (disabled when maximized)
+        // In-GD 8-Way Panel Edge & Corner Resize Handles
         MouseArea {
-            visible: root.visibility !== Window.Maximized
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            anchors.topMargin: root.resizeMargin
-            anchors.bottomMargin: root.resizeMargin
+            visible: !root.isMaximized
+            anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom
+            anchors.topMargin: root.resizeMargin * 2; anchors.bottomMargin: root.resizeMargin * 2
             width: root.resizeMargin
             cursorShape: Qt.SizeHorCursor
-            onPressed: root.startSystemResize(Qt.LeftEdge)
+            property real startX: 0; property real startW: 0
+            onPressed: function(m) { startX = mapToItem(root, m.x, m.y).x; startW = root.panelW }
+            onPositionChanged: function(m) {
+                if (!pressed) return
+                var cur = mapToItem(root, m.x, m.y).x
+                root.panelW = Math.max(760, Math.min(root.width - root.panelX - 12, startW + (cur - startX)))
+            }
         }
         MouseArea {
-            visible: root.visibility !== Window.Maximized
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            anchors.topMargin: root.resizeMargin
-            anchors.bottomMargin: root.resizeMargin
+            visible: !root.isMaximized
+            anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.right: parent.right
+            anchors.leftMargin: root.resizeMargin * 2; anchors.rightMargin: root.resizeMargin * 2
+            height: root.resizeMargin
+            cursorShape: Qt.SizeVerCursor
+            property real startY: 0; property real startH: 0
+            onPressed: function(m) { startY = mapToItem(root, m.x, m.y).y; startH = root.panelH }
+            onPositionChanged: function(m) {
+                if (!pressed) return
+                var cur = mapToItem(root, m.x, m.y).y
+                root.panelH = Math.max(480, Math.min(root.height - root.panelY - 12, startH + (cur - startY)))
+            }
+        }
+        MouseArea {
+            visible: !root.isMaximized
+            anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
+            anchors.topMargin: root.resizeMargin * 2; anchors.bottomMargin: root.resizeMargin * 2
             width: root.resizeMargin
             cursorShape: Qt.SizeHorCursor
-            onPressed: root.startSystemResize(Qt.RightEdge)
+            property real startX: 0; property real origX: 0; property real origW: 0
+            onPressed: function(m) { startX = mapToItem(root, m.x, m.y).x; origX = root.panelX; origW = root.panelW }
+            onPositionChanged: function(m) {
+                if (!pressed) return
+                var dx = mapToItem(root, m.x, m.y).x - startX
+                var newW = Math.max(760, Math.min(origX + origW - 12, origW - dx))
+                root.panelX = origX + (origW - newW)
+                root.panelW = newW
+            }
         }
         MouseArea {
-            visible: root.visibility !== Window.Maximized
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: root.resizeMargin
-            anchors.rightMargin: root.resizeMargin
+            visible: !root.isMaximized
+            anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
+            anchors.leftMargin: root.resizeMargin * 2; anchors.rightMargin: root.resizeMargin * 2
             height: root.resizeMargin
             cursorShape: Qt.SizeVerCursor
-            onPressed: root.startSystemResize(Qt.TopEdge)
+            property real startY: 0; property real origY: 0; property real origH: 0
+            onPressed: function(m) { startY = mapToItem(root, m.x, m.y).y; origY = root.panelY; origH = root.panelH }
+            onPositionChanged: function(m) {
+                if (!pressed) return
+                var dy = mapToItem(root, m.x, m.y).y - startY
+                var newH = Math.max(480, Math.min(origY + origH - 12, origH - dy))
+                root.panelY = origY + (origH - newH)
+                root.panelH = newH
+            }
         }
+        // Bottom-Right Corner Resize
         MouseArea {
-            visible: root.visibility !== Window.Maximized
-            anchors.bottom: parent.bottom
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: root.resizeMargin
-            anchors.rightMargin: root.resizeMargin
-            height: root.resizeMargin
-            cursorShape: Qt.SizeVerCursor
-            onPressed: root.startSystemResize(Qt.BottomEdge)
-        }
-        MouseArea {
-            visible: root.visibility !== Window.Maximized
-            anchors.left: parent.left
-            anchors.top: parent.top
-            width: root.resizeMargin * 2
-            height: root.resizeMargin * 2
+            visible: !root.isMaximized
+            anchors.right: parent.right; anchors.bottom: parent.bottom
+            width: root.resizeMargin * 2; height: root.resizeMargin * 2
             cursorShape: Qt.SizeFDiagCursor
-            onPressed: root.startSystemResize(Qt.TopEdge | Qt.LeftEdge)
+            property real startX: 0; property real startY: 0; property real origW: 0; property real origH: 0
+            onPressed: function(m) {
+                var p = mapToItem(root, m.x, m.y)
+                startX = p.x; startY = p.y; origW = root.panelW; origH = root.panelH
+            }
+            onPositionChanged: function(m) {
+                if (!pressed) return
+                var p = mapToItem(root, m.x, m.y)
+                root.panelW = Math.max(760, Math.min(root.width - root.panelX - 12, origW + (p.x - startX)))
+                root.panelH = Math.max(480, Math.min(root.height - root.panelY - 12, origH + (p.y - startY)))
+            }
         }
+        // Bottom-Left Corner Resize
         MouseArea {
-            visible: root.visibility !== Window.Maximized
-            anchors.right: parent.right
-            anchors.top: parent.top
-            width: root.resizeMargin * 2
-            height: root.resizeMargin * 2
+            visible: !root.isMaximized
+            anchors.left: parent.left; anchors.bottom: parent.bottom
+            width: root.resizeMargin * 2; height: root.resizeMargin * 2
             cursorShape: Qt.SizeBDiagCursor
-            onPressed: root.startSystemResize(Qt.TopEdge | Qt.RightEdge)
+            property real startX: 0; property real startY: 0; property real origX: 0; property real origW: 0; property real origH: 0
+            onPressed: function(m) {
+                var p = mapToItem(root, m.x, m.y)
+                startX = p.x; startY = p.y; origX = root.panelX; origW = root.panelW; origH = root.panelH
+            }
+            onPositionChanged: function(m) {
+                if (!pressed) return
+                var p = mapToItem(root, m.x, m.y)
+                var newW = Math.max(760, Math.min(origX + origW - 12, origW - (p.x - startX)))
+                root.panelX = origX + (origW - newW)
+                root.panelW = newW
+                root.panelH = Math.max(480, Math.min(root.height - root.panelY - 12, origH + (p.y - startY)))
+            }
         }
+        // Top-Right Corner Resize
         MouseArea {
-            visible: root.visibility !== Window.Maximized
-            anchors.left: parent.left
-            anchors.bottom: parent.bottom
-            width: root.resizeMargin * 2
-            height: root.resizeMargin * 2
+            visible: !root.isMaximized
+            anchors.right: parent.right; anchors.top: parent.top
+            width: root.resizeMargin * 2; height: root.resizeMargin * 2
             cursorShape: Qt.SizeBDiagCursor
-            onPressed: root.startSystemResize(Qt.BottomEdge | Qt.LeftEdge)
+            property real startX: 0; property real startY: 0; property real origY: 0; property real origW: 0; property real origH: 0
+            onPressed: function(m) {
+                var p = mapToItem(root, m.x, m.y)
+                startX = p.x; startY = p.y; origY = root.panelY; origW = root.panelW; origH = root.panelH
+            }
+            onPositionChanged: function(m) {
+                if (!pressed) return
+                var p = mapToItem(root, m.x, m.y)
+                root.panelW = Math.max(760, Math.min(root.width - root.panelX - 12, origW + (p.x - startX)))
+                var newH = Math.max(480, Math.min(origY + origH - 12, origH - (p.y - startY)))
+                root.panelY = origY + (origH - newH)
+                root.panelH = newH
+            }
         }
+        // Top-Left Corner Resize
         MouseArea {
-            visible: root.visibility !== Window.Maximized
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            width: root.resizeMargin * 2
-            height: root.resizeMargin * 2
+            visible: !root.isMaximized
+            anchors.left: parent.left; anchors.top: parent.top
+            width: root.resizeMargin * 2; height: root.resizeMargin * 2
             cursorShape: Qt.SizeFDiagCursor
-            onPressed: root.startSystemResize(Qt.BottomEdge | Qt.RightEdge)
+            property real startX: 0; property real startY: 0; property real origX: 0; property real origY: 0; property real origW: 0; property real origH: 0
+            onPressed: function(m) {
+                var p = mapToItem(root, m.x, m.y)
+                startX = p.x; startY = p.y; origX = root.panelX; origY = root.panelY; origW = root.panelW; origH = root.panelH
+            }
+            onPositionChanged: function(m) {
+                if (!pressed) return
+                var p = mapToItem(root, m.x, m.y)
+                var newW = Math.max(760, Math.min(origX + origW - 12, origW - (p.x - startX)))
+                var newH = Math.max(480, Math.min(origY + origH - 12, origH - (p.y - startY)))
+                root.panelX = origX + (origW - newW)
+                root.panelY = origY + (origH - newH)
+                root.panelW = newW
+                root.panelH = newH
+            }
         }
     }
 }

@@ -26,6 +26,7 @@ namespace eclipse::gui::blur {
     void init();
     void update(float dt);
     void toggle(bool enabled);
+    void setExternalBlur(bool active, float multiplier = 1.0f);
     void cleanup(); // cleans up the shader and framebuffer objects (useful when reloading opengl context)
 }
 

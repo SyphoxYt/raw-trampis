@@ -66,7 +66,7 @@ Item {
         anchors.rightMargin: -1
         anchors.bottomMargin: elevation >= 2 ? -6 : -3
         radius: root.radius + 2
-        color: Qt.rgba(0, 0, 0, elevation >= 2 ? 0.34 : 0.22)
+        color: Qt.rgba(0, 0, 0, LiquidTheme.isArctic ? (elevation >= 2 ? 0.14 : 0.08) : (elevation >= 2 ? 0.34 : 0.22))
     }
 
     // Base frosted glass body
@@ -149,10 +149,16 @@ Item {
             ctx.reset()
             var r = Math.min(root.radius, Math.min(width, height) / 2)
             var grad = ctx.createLinearGradient(0, 0, width, height)
-            grad.addColorStop(0.0, root.hovered ? "rgba(255,255,255,0.34)" : "rgba(255,255,255,0.23)")
-            grad.addColorStop(0.38, "rgba(255,255,255,0.08)")
-            grad.addColorStop(0.75, "rgba(255,255,255,0.05)")
-            grad.addColorStop(1.0, "rgba(255,255,255,0.14)")
+            if (LiquidTheme.isArctic) {
+                grad.addColorStop(0.0, root.hovered ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.78)")
+                grad.addColorStop(0.5, "rgba(15,23,42,0.12)")
+                grad.addColorStop(1.0, "rgba(15,23,42,0.16)")
+            } else {
+                grad.addColorStop(0.0, root.hovered ? "rgba(255,255,255,0.34)" : "rgba(255,255,255,0.23)")
+                grad.addColorStop(0.38, "rgba(255,255,255,0.08)")
+                grad.addColorStop(0.75, "rgba(255,255,255,0.05)")
+                grad.addColorStop(1.0, "rgba(255,255,255,0.14)")
+            }
             ctx.strokeStyle = grad
             ctx.lineWidth = 1.15
             ctx.beginPath()
@@ -165,6 +171,10 @@ Item {
         target: root
         function onHoveredChanged() { rimCanvas.requestPaint() }
         function onRadiusChanged() { rimCanvas.requestPaint() }
+    }
+    Connections {
+        target: LiquidTheme
+        function onThemeNameChanged() { rimCanvas.requestPaint() }
     }
 
     Item {

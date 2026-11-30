@@ -7,6 +7,7 @@
 #include <modules/gui/components/base-component.hpp>
 #include <modules/gui/theming/manager.hpp>
 #include <modules/i18n/translations.hpp>
+#include <modules/life/LifeOverlay.hpp>
 
 #include "components/gruvbox/gruvbox.hpp"
 #include "components/megahack/megahack.hpp"
@@ -272,6 +273,10 @@ namespace eclipse::gui::imgui {
         if (m_theme) m_theme->update();
         if (m_layout) m_layout->draw();
         renderPopups();
+        if (life::isOverlayVisible()) {
+            ImGuiCocos::get().setInputMode(ImGuiCocos::InputMode::Blocking);
+            life::renderOverlayFrame();
+        }
         #ifdef ECLIPSE_DEBUG_BUILD
         showTracingPopup();
         #endif
@@ -500,6 +505,7 @@ namespace eclipse::gui::imgui {
         bool wantVisible = m_isOpened;
         if (m_layout) wantVisible |= m_layout->wantStayVisible();
         wantVisible |= !m_popups.empty();
+        wantVisible |= life::isOverlayVisible();
         #ifdef ECLIPSE_DEBUG_BUILD
         wantVisible |= isTracingPopupOpen;
         #endif

@@ -3,10 +3,10 @@
 RawTrampis Pro is Trampis’s customizable Geometry Dash 2.2081 / Geode 5.11.2 toolkit combining practice, gameplay, audio, creator, and personal **RAWTRAMPIS LIFE** career tracking in one mod.
 
 ## RAWTRAMPIS LIFE (`Ctrl+N`)
-Press **Ctrl+N** anywhere in Geometry Dash to toggle **RAWTRAMPIS LIFE** — an interactive **Qt 6 + QML** floating **iOS 27 Liquid Glass** panel that records and visualizes your entire Geometry Dash history cleanly in one resizable, minimizable, draggable desktop panel:
-- **Authentic Career Tracking:** Total active hours/days/years, deaths, attempts (Normal vs Practice), unique levels, completions, session durations, and daily streaks.
-- **Charts, Heatmaps & Milestones:** Interactive `7D / 30D / 12M / All` charts, 26-week contribution heatmaps, personal records, curated insights, and chronological session history.
-- **24 Custom Badges:** Hand-crafted vector artwork across `Common` through `Mythic` tiers with pin-to-overview showcase and persistent unlock dates.
+Press **Ctrl+N** anywhere inside Geometry Dash to toggle **RAWTRAMPIS LIFE** — rendered directly **in-game** via **Qt 6 + QML** in an **iOS 27 Liquid Glass** floating panel (draggable, 8-way resizable, minimizable, and closed with `Esc` or `Ctrl+N` with no separate window):
+- **7 Full Themes & Customizer:** `Liquid Glass`, `Midnight`, `Arctic`, `Obsidian`, `Aurora`, `Neon`, and `Minimal` with live theme previews, custom accent color, glass opacity, background intensity, blur intensity, animation intensity, and corner radius.
+- **Insights & Selective Graphs:** Weekly comparisons, Normal vs Practice balance, weekday rhythm charts, top level breakdowns, and habit analytics derived strictly from real tracked runs.
+- **RawTrampis Vault:** Unified achievement & collectible archive across 7 rarities (`Common` through `Mythic` + `Secret`), custom vector artwork, unlock reveal animations, and pin-to-overview showcase.
 
 ## Opening & Navigation
 Press **Tab** to open or close the in-game menu, or **Ctrl+N** to open **RAWTRAMPIS LIFE** (shortcuts customizable in **Keybinds**). Drag category panels by their title bars to arrange your layout — positions save automatically across theme changes and game restarts.

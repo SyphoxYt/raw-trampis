@@ -44,6 +44,11 @@ GlassSurface {
         target: LifeBackend
         function onDataUpdated() { chartCard.refreshSeries() }
     }
+    Connections {
+        target: LiquidTheme
+        function onThemeNameChanged() { chartCanvas.requestPaint() }
+        function onCustomAccentChanged() { chartCanvas.requestPaint() }
+    }
 
     Component.onCompleted: refreshSeries()
 
@@ -190,7 +195,7 @@ GlassSurface {
                     ctx.font = "11px 'Segoe UI'"
                     for (var g = 0; g <= 3; g++) {
                         var y = padTop + (plotH * g) / 3.0
-                        ctx.strokeStyle = "rgba(255,255,255,0.06)"
+                        ctx.strokeStyle = LiquidTheme.isArctic ? "rgba(15,23,42,0.10)" : "rgba(255,255,255,0.06)"
                         ctx.lineWidth = 1
                         ctx.beginPath()
                         ctx.moveTo(padLeft, y)
@@ -201,13 +206,13 @@ GlassSurface {
                         var lbl = chartCard.metricMode === 0
                             ? (tickVal >= 10 ? tickVal.toFixed(0) + "h" : tickVal.toFixed(1) + "h")
                             : Math.round(tickVal).toString()
-                        ctx.fillStyle = "rgba(174,186,205,0.55)"
+                        ctx.fillStyle = LiquidTheme.textMuted.toString()
                         ctx.textAlign = "right"
                         ctx.fillText(lbl, padLeft - 8, y + 4)
                     }
 
                     if (data.length === 0) {
-                        ctx.fillStyle = "rgba(174,186,205,0.5)"
+                        ctx.fillStyle = LiquidTheme.textMuted.toString()
                         ctx.textAlign = "center"
                         ctx.font = "13px 'Segoe UI'"
                         ctx.fillText("No gameplay sessions recorded for this period yet", padLeft + plotW / 2, padTop + plotH / 2)
@@ -218,10 +223,10 @@ GlassSurface {
                     var barW = Math.max(4, Math.min(28, slotW * 0.62))
                     var labelStep = data.length > 16 ? Math.ceil(data.length / 8) : 1
 
-                    var accentStart = chartCard.metricMode === 2 ? "#F87171"
-                                    : (chartCard.metricMode === 1 ? "#A388FF" : "#5AE4EC")
-                    var accentEnd   = chartCard.metricMode === 2 ? "rgba(248,113,113,0.18)"
-                                    : (chartCard.metricMode === 1 ? "rgba(163,136,255,0.18)" : "rgba(78,158,255,0.22)")
+                    var accentStart = chartCard.metricMode === 2 ? LiquidTheme.accentCoral.toString()
+                                    : (chartCard.metricMode === 1 ? LiquidTheme.accentViolet.toString() : LiquidTheme.accentCyan.toString())
+                    var accentEnd   = chartCard.metricMode === 2 ? Qt.rgba(LiquidTheme.accentCoral.r, LiquidTheme.accentCoral.g, LiquidTheme.accentCoral.b, 0.22).toString()
+                                    : (chartCard.metricMode === 1 ? Qt.rgba(LiquidTheme.accentViolet.r, LiquidTheme.accentViolet.g, LiquidTheme.accentViolet.b, 0.22).toString() : Qt.rgba(LiquidTheme.accentBlue.r, LiquidTheme.accentBlue.g, LiquidTheme.accentBlue.b, 0.24).toString())
 
                     for (var j = 0; j < data.length; j++) {
                         var pt = data[j]
@@ -238,19 +243,19 @@ GlassSurface {
                         grad.addColorStop(0.2, accentStart)
                         grad.addColorStop(1.0, accentEnd)
 
-                        ctx.fillStyle = val > 0 ? grad : "rgba(255,255,255,0.06)"
+                        ctx.fillStyle = val > 0 ? grad : (LiquidTheme.isArctic ? "rgba(15,23,42,0.08)" : "rgba(255,255,255,0.06)")
                         ctx.beginPath()
                         ctx.roundedRect(bx, by, barW, bh, r, r)
                         ctx.fill()
 
                         if (isHov) {
-                            ctx.strokeStyle = "rgba(255,255,255,0.75)"
+                            ctx.strokeStyle = LiquidTheme.textPrimary.toString()
                             ctx.lineWidth = 1.2
                             ctx.stroke()
                         }
 
                         if (j % labelStep === 0 || j === data.length - 1) {
-                            ctx.fillStyle = isHov ? "#F5F8FC" : "rgba(174,186,205,0.65)"
+                            ctx.fillStyle = isHov ? LiquidTheme.textPrimary.toString() : LiquidTheme.textMuted.toString()
                             ctx.textAlign = "center"
                             ctx.font = "10px 'Segoe UI'"
                             ctx.fillText(pt.label || "", bx + barW / 2, height - 6)

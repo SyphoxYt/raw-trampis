@@ -31,6 +31,8 @@ namespace eclipse::gui::blur {
 
     float blurTimer = 0.f;
     float blurProgress = 0.f;
+    bool externalBlurActive = false;
+    float externalBlurMultiplier = 1.0f;
 
     geode::Result<std::string> Shader::compile(std::filesystem::path const& vertexPath, std::filesystem::path const& fragmentPath) {
         auto vertexSource = geode::utils::file::readString(vertexPath);
@@ -270,7 +272,7 @@ namespace eclipse::gui::blur {
 
         // Keep the existing easing and let the theme's radius control the final
         // blur strength (the setting used to be parsed but ignored).
-        float blur = 0.05f * ThemeManager::get()->getBlurRadius() *
+        float blur = 0.05f * ThemeManager::get()->getBlurRadius() * externalBlurMultiplier *
             (1.f - std::cos(static_cast<float>(std::numbers::pi) * blurProgress)) * 0.5f;
         if (blur == 0.f)
             return original(self);
@@ -339,18 +341,27 @@ namespace eclipse::gui::blur {
         toggle(tm->getBlurEnabled());
     }
 
+    void setExternalBlur(bool active, float multiplier) {
+        externalBlurActive = active;
+        externalBlurMultiplier = active ? std::clamp(multiplier, 0.f, 2.0f) : 1.0f;
+    }
+
     void update(float) {
         auto tm = ThemeManager::get();
         auto duration = tm->getBlurSpeed();
-        auto toggled = Engine::get().isToggled();
+        auto toggled = Engine::get().isToggled() || externalBlurActive;
 
         auto deltaTimeMod = utils::get<cocos2d::CCDirector>()->getActualDeltaTime();
         blurTimer += toggled ? deltaTimeMod : -deltaTimeMod;
         blurTimer = std::clamp(blurTimer, 0.f, duration);
 
-        if (!tm->getBlurEnabled() || tm->getRenderer() == RendererType::Cocos2d) {
+        bool allowExternalBlur = externalBlurActive && externalBlurMultiplier > 0.01f;
+        if (!allowExternalBlur && (!tm->getBlurEnabled() || tm->getRenderer() == RendererType::Cocos2d)) {
             blurProgress = 0.f;
             return;
+        }
+        if (allowExternalBlur && !tm->getBlurEnabled()) {
+            toggle(true);
         }
 
         if (duration == 0.f) blurProgress = toggled ? 1.f : 0.f;

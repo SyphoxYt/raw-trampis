@@ -190,6 +190,16 @@ namespace eclipse::keybinds {
         setupTab();
 
         for (auto& keybind : m_keybinds) {
+            if (keybind.getId() == "life.toggle") {
+                auto k = config::get<KeybindProps>("life.toggleKey", KeybindProps{Keys::N, geode::KeyboardModifier::Control});
+                if (k.key == Keys::None) {
+                    k = KeybindProps{Keys::N, geode::KeyboardModifier::Control};
+                    config::set("life.toggleKey", k);
+                }
+                keybind.setKey(k);
+                keybind.setInitialized(true);
+                continue;
+            }
             if (!keybind.isInternal()) {
                 keybind.setKey(getCfgKey(keybind.getId()));
                 this->setKeybindState(keybind.getId(), getCfgState(keybind.getId()));
@@ -206,6 +216,7 @@ namespace eclipse::keybinds {
     }
 
     void Manager::setKeybindState(std::string_view id, bool state) {
+        if (id.empty()) return;
         for (auto& keybind : m_keybinds) {
             if (keybind.getId() == id) {
                 keybind.setInitialized(state);
@@ -307,6 +318,28 @@ namespace eclipse::keybinds {
             auto pressedMods = static_cast<uint8_t>(key.props.mods);
             if (key.props.key == expected.key && (pressedMods & expectedMods) == expectedMods) {
                 menuToggle.value().get().execute(key);
+                return;
+            }
+        }
+
+        auto lifeToggle = getKeybind("life.toggle");
+        if (lifeToggle && lifeToggle.value().get().isInitialized()) {
+            auto expected = lifeToggle.value().get().getKey();
+            auto expectedMods = static_cast<uint8_t>(expected.mods);
+            auto pressedMods = static_cast<uint8_t>(key.props.mods);
+            if (isKeyDown(Keys::LeftControl) || isKeyDown(Keys::RightControl))
+                pressedMods |= static_cast<uint8_t>(geode::KeyboardModifier::Control);
+            if (isKeyDown(Keys::LeftAlt) || isKeyDown(Keys::RightAlt))
+                pressedMods |= static_cast<uint8_t>(geode::KeyboardModifier::Alt);
+            if (isKeyDown(Keys::LeftShift) || isKeyDown(Keys::RightShift))
+                pressedMods |= static_cast<uint8_t>(geode::KeyboardModifier::Shift);
+            #ifdef GEODE_IS_WINDOWS
+            if (GetAsyncKeyState(VK_CONTROL) & 0x8000) pressedMods |= static_cast<uint8_t>(geode::KeyboardModifier::Control);
+            if (GetAsyncKeyState(VK_MENU) & 0x8000)    pressedMods |= static_cast<uint8_t>(geode::KeyboardModifier::Alt);
+            if (GetAsyncKeyState(VK_SHIFT) & 0x8000)   pressedMods |= static_cast<uint8_t>(geode::KeyboardModifier::Shift);
+            #endif
+            if (expected.key != Keys::None && key.props.key == expected.key && (pressedMods & expectedMods) == expectedMods) {
+                lifeToggle.value().get().execute(key);
                 return;
             }
         }

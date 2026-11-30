@@ -46,7 +46,7 @@ if errorlevel 1 (
 
 echo.
 echo [1/4] Updating README.md version header and extracting changelog...
-powershell -NoProfile -Command "$ver = '%VERSION%'; if (Test-Path 'README.md') { $readme = Get-Content 'README.md' -Raw; $readme = $readme -replace '^# RawTrampis Pro v[0-9]+\.[0-9]+\.[0-9]+', ('# RawTrampis Pro ' + $ver); Set-Content 'README.md' -Value $readme -NoNewline }; $cl = Get-Content 'changelog.md' -Raw; $m = [regex]::Match($cl, '(?s)(## ' + [regex]::Escape($ver) + '.*?)(?=\r?\n---|\z)'); if ($m.Success) { $notes = $m.Groups[1].Value -replace '<c-[0-9a-fA-F]+>', '' -replace '</c>', ''; Set-Content 'release_notes.tmp' -Value $notes.Trim() } else { Set-Content 'release_notes.tmp' -Value ('RawTrampis Pro ' + $ver) }"
+powershell -NoProfile -Command "$ver = '%VERSION%'; if (Test-Path 'README.md') { $readme = Get-Content 'README.md' -Raw -Encoding UTF8; $readme = $readme -replace '^# RawTrampis Pro v[0-9]+\.[0-9]+\.[0-9]+', ('# RawTrampis Pro ' + $ver); Set-Content 'README.md' -Value $readme -NoNewline -Encoding UTF8 }; $cl = Get-Content 'changelog.md' -Raw -Encoding UTF8; $m = [regex]::Match($cl, '(?s)(## ' + [regex]::Escape($ver) + '.*?)(?=\r?\n---|\z)'); if ($m.Success) { $notes = $m.Groups[1].Value -replace '<c-[0-9a-fA-F]+>', '' -replace '</c>', ''; Set-Content 'release_notes.tmp' -Value $notes.Trim() -Encoding UTF8 } else { Set-Content 'release_notes.tmp' -Value ('RawTrampis Pro ' + $ver) -Encoding UTF8 }"
 
 echo.
 echo [2/4] Committing and pushing changes to GitHub...

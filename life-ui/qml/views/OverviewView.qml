@@ -10,7 +10,6 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
 
     signal navigateRequested(int sectionIndex)
-    signal badgeSelected(var badgeObj)
 
     ColumnLayout {
         id: col
@@ -18,20 +17,20 @@ Flickable {
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: 16
 
-        // Hero Banner — Total Time Played
+        // Hero Banner — Total Time Played + Vault Showcase
         GlassSurface {
             Layout.fillWidth: true
-            implicitHeight: Math.max(168, heroContent.implicitHeight + 44)
+            implicitHeight: Math.max(164, heroContent.implicitHeight + 42)
             radius: LiquidTheme.radiusHero
             elevation: 2
             enterIndex: 0
-            accentGlow: Qt.rgba(0.35, 0.89, 0.93, 0.14)
+            accentGlow: Qt.rgba(LiquidTheme.accentCyan.r, LiquidTheme.accentCyan.g, LiquidTheme.accentCyan.b, 0.14)
 
             RowLayout {
                 id: heroContent
                 anchors.fill: parent
-                anchors.margins: 24
-                spacing: 24
+                anchors.margins: 22
+                spacing: 22
 
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -60,14 +59,14 @@ Flickable {
                         AnimatedCounter {
                             targetValue: LifeBackend.totalHours
                             decimals: LifeBackend.totalHours < 10 ? 1 : 0
-                            font.pixelSize: 48
+                            font.pixelSize: 46
                             font.weight: Font.Bold
                         }
                         Text {
                             text: "HOURS"
                             color: LiquidTheme.textSecondary
                             font.family: LiquidTheme.displayFont
-                            font.pixelSize: 18
+                            font.pixelSize: 17
                             font.weight: Font.DemiBold
                             font.letterSpacing: 1.2
                             Layout.alignment: Qt.AlignBottom
@@ -75,20 +74,19 @@ Flickable {
                         }
                     }
 
-                    // Equivalent Days & Years pills
                     Flow {
                         Layout.fillWidth: true
-                        spacing: 10
+                        spacing: 8
 
                         GlassSurface {
                             radius: LiquidTheme.radiusPill
                             elevation: 0
-                            implicitWidth: eqDays.implicitWidth + 24
-                            implicitHeight: 30
+                            implicitWidth: eqDays.implicitWidth + 22
+                            implicitHeight: 28
                             Row {
                                 id: eqDays
                                 anchors.centerIn: parent
-                                spacing: 6
+                                spacing: 5
                                 Text {
                                     text: LifeBackend.totalDays.toFixed(1) + " days"
                                     color: LiquidTheme.textPrimary
@@ -108,12 +106,12 @@ Flickable {
                         GlassSurface {
                             radius: LiquidTheme.radiusPill
                             elevation: 0
-                            implicitWidth: eqYears.implicitWidth + 24
-                            implicitHeight: 30
+                            implicitWidth: eqYears.implicitWidth + 22
+                            implicitHeight: 28
                             Row {
                                 id: eqYears
                                 anchors.centerIn: parent
-                                spacing: 6
+                                spacing: 5
                                 Text {
                                     text: LifeBackend.totalYears.toFixed(2) + " years"
                                     color: LiquidTheme.textPrimary
@@ -122,7 +120,7 @@ Flickable {
                                     font.weight: Font.DemiBold
                                 }
                                 Text {
-                                    text: "in Geometry Dash"
+                                    text: "in GD"
                                     color: LiquidTheme.textMuted
                                     font.family: LiquidTheme.bodyFont
                                     font.pixelSize: 12
@@ -133,12 +131,12 @@ Flickable {
                         GlassSurface {
                             radius: LiquidTheme.radiusPill
                             elevation: 0
-                            implicitWidth: eqStreak.implicitWidth + 24
-                            implicitHeight: 30
+                            implicitWidth: eqStreak.implicitWidth + 22
+                            implicitHeight: 28
                             Row {
                                 id: eqStreak
                                 anchors.centerIn: parent
-                                spacing: 6
+                                spacing: 5
                                 LiquidIcon {
                                     name: "flame"
                                     size: 13
@@ -158,16 +156,16 @@ Flickable {
                     }
                 }
 
-                // Showcase Badges Shelf inside Hero
+                // Vault Showcase Shelf inside Hero
                 ColumnLayout {
-                    visible: view.width > 720
+                    visible: view.width > 700
                     spacing: 8
                     Layout.alignment: Qt.AlignVCenter
 
                     RowLayout {
                         Layout.fillWidth: true
                         Text {
-                            text: "SHOWCASE"
+                            text: "VAULT SHOWCASE"
                             color: LiquidTheme.textMuted
                             font.family: LiquidTheme.bodyFont
                             font.pixelSize: 10
@@ -177,8 +175,8 @@ Flickable {
                         Item { Layout.fillWidth: true }
                         LiquidButton {
                             compact: true
-                            text: "View Badges"
-                            onClicked: view.navigateRequested(4)
+                            text: "Open Vault"
+                            onClicked: view.navigateRequested(5)
                         }
                     }
 
@@ -190,10 +188,10 @@ Flickable {
                                 readonly property var sb: LifeBackend.showcaseBadges[index]
                                 width: 62
                                 height: 76
-                                radius: 14
+                                radius: LiquidTheme.radiusControl + 2
                                 elevation: 0
                                 interactive: true
-                                onClicked: view.navigateRequested(4)
+                                onClicked: view.navigateRequested(5)
 
                                 ColumnLayout {
                                     anchors.fill: parent
@@ -223,16 +221,16 @@ Flickable {
                             visible: LifeBackend.showcaseBadges.length === 0
                             width: 210
                             height: 76
-                            radius: 14
+                            radius: LiquidTheme.radiusControl + 2
                             elevation: 0
                             interactive: true
-                            onClicked: view.navigateRequested(4)
+                            onClicked: view.navigateRequested(5)
                             Column {
                                 anchors.centerIn: parent
                                 spacing: 3
                                 Text {
                                     anchors.horizontalCenter: parent.horizontalCenter
-                                    text: "Showcase Ready"
+                                    text: "Vault Showcase"
                                     color: LiquidTheme.textPrimary
                                     font.family: LiquidTheme.bodyFont
                                     font.pixelSize: 12
@@ -240,7 +238,7 @@ Flickable {
                                 }
                                 Text {
                                     anchors.horizontalCenter: parent.horizontalCenter
-                                    text: "Unlock badges to pin here"
+                                    text: "Unlock achievements to pin here"
                                     color: LiquidTheme.textMuted
                                     font.family: LiquidTheme.bodyFont
                                     font.pixelSize: 11
@@ -326,14 +324,14 @@ Flickable {
                 iconName: "flame"
                 accent: LiquidTheme.accentAmber
                 enterIndex: 6
-                onClicked: view.navigateRequested(5)
+                onClicked: view.navigateRequested(6)
             }
         }
 
         // Personal Highlights Header
         RowLayout {
             Layout.fillWidth: true
-            Layout.topMargin: 4
+            Layout.topMargin: 2
             Text {
                 text: "Personal Highlights"
                 color: LiquidTheme.textPrimary
@@ -344,8 +342,13 @@ Flickable {
             Item { Layout.fillWidth: true }
             LiquidButton {
                 compact: true
-                text: "All Records"
+                text: "Insights"
                 onClicked: view.navigateRequested(3)
+            }
+            LiquidButton {
+                compact: true
+                text: "All Records"
+                onClicked: view.navigateRequested(4)
             }
         }
 
@@ -358,7 +361,7 @@ Flickable {
             Repeater {
                 model: [
                     { title: "Most Played Level", val: LifeBackend.mostPlayedLevel, sub: LifeBackend.mostPlayedHoursText + " logged", icon: "levels", accent: LiquidTheme.accentCyan },
-                    { title: "Hardest Attempted", val: LifeBackend.hardestLevelAttempted, sub: "Highest difficulty tier entered", icon: "flame", accent: LiquidTheme.accentAmber },
+                    { title: "Hardest Attempted", val: LifeBackend.hardestLevelAttempted, sub: "Highest difficulty entered", icon: "flame", accent: LiquidTheme.accentAmber },
                     { title: "Hardest Completed", val: LifeBackend.hardestLevelCompleted, sub: "Hardest beaten level", icon: "records", accent: LiquidTheme.accentEmerald },
                     { title: "Most Deaths (Level)", val: LifeBackend.mostDeathsLevel, sub: LifeBackend.mostDeathsCount.toLocaleString() + " deaths recorded", icon: "skull", accent: LiquidTheme.accentCoral },
                     { title: "Most Time Spent", val: LifeBackend.mostTimeLevel, sub: LifeBackend.mostTimeText + " invested", icon: "history", accent: LiquidTheme.accentBlue },
@@ -367,7 +370,7 @@ Flickable {
 
                 GlassSurface {
                     Layout.fillWidth: true
-                    implicitHeight: 92
+                    implicitHeight: 90
                     radius: LiquidTheme.radiusCard
                     elevation: 1
                     interactive: true
@@ -421,16 +424,15 @@ Flickable {
             }
         }
 
-        // Interactive Activity Chart
+        // Concise Visual Overview Summary (7-Day Activity Bar + Heatmap)
         ActivityChart {
             Layout.fillWidth: true
-            implicitHeight: 288
+            implicitHeight: 274
         }
 
-        // 26-Week Contribution Heatmap
         ContributionHeatmap {
             Layout.fillWidth: true
-            implicitHeight: 196
+            implicitHeight: 192
         }
     }
 }
