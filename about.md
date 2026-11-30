@@ -1,4 +1,4 @@
-# RawTrampis Pro
+# RawTrampis Pro v6.0.2
 
 RawTrampis Pro is Trampis’s customizable Geometry Dash 2.2081 / Geode 5.11.2 toolkit combining practice, gameplay, audio, creator, and personal **RAWTRAMPIS LIFE** career tracking in one mod.
 
@@ -13,6 +13,7 @@ Press **Tab** to open or close the in-game menu, or **Ctrl+N** to open **RAWTRAM
 
 ## Key Features
 - **Gameplay & Practice:** Noclip (with End-Screen Death count, Noclip %, and interactive Death Map), Physics & TPS Bypass, Frame Extrapolation, StartPos Switcher, Smart StartPos, Auto Deafen, Hitbox & Trajectory viewers, and Replay/Bot tools.
+- **Auto Deafen Key Combinations:** Record or enter up to five actual keys in a chord, including non-modifier combinations such as `Shift + ' + 0`.
 - **Level & Cosmetic:** No Pulse, No Orb Ring, No Camera / Zoom / Shake, No Dash / Swing Fire, Custom & Solid Wave Trails, Icon Randomiser, Frozen Animations, Player on Top, and a live **Pause Menu Icon Kit** button.
 - **Audio & Bypass:** Pitch Shift with Shuffle Modes (`Timer`, `Every Attempt`, `Both`) + full **Remove Song Reverb**, Audio Speed, Challenge Level, Keymaster, Treasure Room, Unlock Icons/Shops/Vaults, and more.
 - **Creator Tools:** Editor Extension, Place Over, Multiple Editor Trails, Toolbox Button Bypass, Trigger Value Bypass, Copy Hack, and Verify Hack.

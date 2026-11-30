@@ -1,6 +1,19 @@
 # RawTrampis Pro — Release History
 
-This changelog records the project’s user-visible changes from v1.0.0 through v6.0.1. The headings use Geode-supported color tags so important fixes and updates are easy to scan.
+This changelog records the project’s user-visible changes from v1.0.0 through v6.0.2. The headings use Geode-supported color tags so important fixes and updates are easy to scan.
+
+## v6.0.2 — LIFE Shortcut Repair, Auto Deafen Chords & Reliability Fixes
+
+**Repairs the LIFE QML open path and extends Auto Deafen to record and send chords of up to five actual keys.**
+
+### <c-4aa3df>FIXED</c> LIFE Panel Visibility & Auto Deafen Key Combinations
+- **LIFE QML visibility call:** Exposed `setPanelVisibleState` to QML so the panel shortcut can update visibility without a runtime TypeError.
+- **Auto Deafen chords:** Replaces the modifier-only picker with a recorder and editable chord field. Capture up to five individually pressed keys, then press Enter to save; combinations such as `Shift + ' + 0` are sent together.
+- **Key synthesis safety:** Maps supported punctuation, navigation, lock, keypad, and modifier keys explicitly; unsupported keys no longer silently trigger F10. Reports incomplete Windows input delivery in the log.
+- **LIFE shortcut config:** Keeps Ctrl+N, whose stored value is valid for this project’s keybind serializer, rather than resetting user preferences.
+
+### <c-4aa3df>UPDATED</c> Version & Documentation
+- Updated package, Qt LIFE runtime, README, About, and release description to v6.0.2.
 
 ## v6.0.1 — In-Game RAWTRAMPIS LIFE, Liquid Glass Redesign, 7 Themes, Insights & Vault
 

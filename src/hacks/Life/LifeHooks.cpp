@@ -157,9 +157,11 @@ namespace {
 
         auto dataPath = eclipse::life::LifeTracker::get().getDataPath();
         if (!g_core.init(dataPath.wstring().c_str(), lifeDir.wstring().c_str())) {
-            geode::log::error("life_core_init() returned false");
+            geode::log::error("life_core_init() returned false (lifeDir={})", geode::utils::string::pathToString(lifeDir));
+            geode::Notification::create("RawTrampis Life failed to initialize (check logs)", geode::NotificationIcon::Error)->show();
             return false;
         }
+        geode::log::info("RawTrampisLifeCore initialized from {}", geode::utils::string::pathToString(lifeDir));
         g_core.initialized = true;
         return true;
         #else
@@ -273,6 +275,11 @@ namespace eclipse::life {
 
         LifeCoreFrame frame{};
         g_core.tickAndRender(vw, vh, 1.0f, &frame);
+        static bool s_loggedFirstFrame = false;
+        if (frame.dirty && !s_loggedFirstFrame) {
+            s_loggedFirstFrame = true;
+            geode::log::info("Life renderOverlayFrame first dirty frame: {}x{} rgba={}", frame.width, frame.height, frame.rgba != nullptr);
+        }
 
         if (frame.dirty && frame.rgba && frame.width > 0 && frame.height > 0) {
             GLint prevTex = 0;
@@ -353,7 +360,8 @@ namespace eclipse::hacks::Life {
         }
 
         void toggleLifeDashboard() {
-            bool opening = !eclipse::life::isOverlayVisible();
+            bool opening = !(g_core.isVisible && g_core.isVisible());
+            geode::log::info("toggleLifeDashboard() called (opening={})", opening);
             if (opening && config::get<bool>("life.prevent-during-gameplay", true)) {
                 if (auto* pl = PlayLayer::get()) {
                     if (!pl->m_isPaused && !pl->m_hasCompletedLevel && !(pl->m_player1 && pl->m_player1->m_isDead)) {
@@ -370,7 +378,9 @@ namespace eclipse::hacks::Life {
             }
 
             g_core.toggle();
-            syncLifeVisibilityEffects(eclipse::life::isOverlayVisible());
+            bool nowVis = eclipse::life::isOverlayVisible();
+            geode::log::info("toggleLifeDashboard() after g_core.toggle(): visible={}", nowVis);
+            syncLifeVisibilityEffects(nowVis);
             if (auto* renderer = eclipse::gui::imgui::ImGuiRenderer::get()) {
                 renderer->refreshDisplayState();
             }

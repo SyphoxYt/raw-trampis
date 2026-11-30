@@ -20,6 +20,11 @@ if "%VERSION%"=="" (
     pause
     exit /b 1
 )
+if /I not "%VERSION%"=="v6.0.2" (
+    echo [ERROR] This publisher is prepared for v6.0.2, but mod.json says %VERSION%.
+    pause
+    exit /b 1
+)
 
 echo Detected version from mod.json: %VERSION%
 echo Package: rawtrampis.mod.geode
@@ -46,18 +51,41 @@ if errorlevel 1 (
 
 echo.
 echo [1/4] Updating README.md version header and extracting changelog...
-powershell -NoProfile -Command "$ver = '%VERSION%'; if (Test-Path 'README.md') { $readme = Get-Content 'README.md' -Raw -Encoding UTF8; $readme = $readme -replace '^# RawTrampis Pro v[0-9]+\.[0-9]+\.[0-9]+', ('# RawTrampis Pro ' + $ver); Set-Content 'README.md' -Value $readme -NoNewline -Encoding UTF8 }; $cl = Get-Content 'changelog.md' -Raw -Encoding UTF8; $m = [regex]::Match($cl, '(?s)(## ' + [regex]::Escape($ver) + '.*?)(?=\r?\n---|\z)'); if ($m.Success) { $notes = $m.Groups[1].Value -replace '<c-[0-9a-fA-F]+>', '' -replace '</c>', ''; Set-Content 'release_notes.tmp' -Value $notes.Trim() -Encoding UTF8 } else { Set-Content 'release_notes.tmp' -Value ('RawTrampis Pro ' + $ver) -Encoding UTF8 }"
+powershell -NoProfile -Command "$ver = '%VERSION%'; if (Test-Path 'README.md') { $readme = Get-Content 'README.md' -Raw -Encoding UTF8; $readme = $readme -replace '^# RawTrampis Pro v[0-9]+\.[0-9]+\.[0-9]+', ('# RawTrampis Pro ' + $ver); Set-Content 'README.md' -Value $readme -NoNewline -Encoding UTF8 }; $cl = Get-Content 'changelog.md' -Raw -Encoding UTF8; $m = [regex]::Match($cl, '(?s)(## ' + [regex]::Escape($ver) + '.*?)(?=\r?\n---|\z)'); if ($m.Success) { $notes = $m.Groups[1].Value -replace '<c-[0-9a-fA-F]+>', '' -replace '</c>', ''; Set-Content 'release_notes.tmp' -Value $notes.Trim() -Encoding UTF8 } else { throw ('No changelog section found for ' + $ver) }"
+if errorlevel 1 (
+    echo [ERROR] Could not prepare v6.0.2 release notes.
+    del /q release_notes.tmp >nul 2>&1
+    pause
+    exit /b 1
+)
 
 echo.
-echo [2/4] Committing and pushing changes to GitHub...
-git add -A
-git reset -- release_notes.tmp >nul 2>&1
+echo Release %VERSION% will commit tracked changes, push to GitHub, and create or update the GitHub release.
+echo Untracked files are not included.
+choice /c YN /n /m "Continue? [Y/N] "
+if errorlevel 2 (
+    del /q release_notes.tmp >nul 2>&1
+    echo Cancelled. Nothing was committed or published.
+    pause
+    exit /b 0
+)
+
+echo.
+echo [2/4] Committing and pushing tracked changes to GitHub...
+git add -u
 git diff --cached --quiet
 if errorlevel 1 (
     git commit -m "Release %VERSION%"
 ) else (
-    echo No new changes to commit.
+    echo No new tracked changes to commit.
 )
+if errorlevel 1 (
+    del /q release_notes.tmp >nul 2>&1
+    echo [ERROR] Git commit failed.
+    pause
+    exit /b 1
+)
+
 git push
 if errorlevel 1 (
     del /q release_notes.tmp >nul 2>&1
@@ -74,19 +102,22 @@ if errorlevel 1 (
 ) else (
     echo Release %VERSION% already exists. Updating notes and asset...
     gh release edit "%VERSION%" --title "%VERSION%" --notes-file "release_notes.tmp"
+    if errorlevel 1 goto release_failed
     gh release upload "%VERSION%" "rawtrampis.mod.geode" --clobber
 )
 
-set "REL_ERR=%errorlevel%"
+if errorlevel 1 goto release_failed
 del /q release_notes.tmp >nul 2>&1
-if not "%REL_ERR%"=="0" (
-    echo [ERROR] Failed to publish GitHub release.
-    pause
-    exit /b 1
-)
 
 echo.
 echo [4/4] Done! Release %VERSION% is live on GitHub with README and changelog updated.
 echo Auto-updater will now detect %VERSION% and download rawtrampis.mod.geode.
 echo.
 pause
+exit /b 0
+
+:release_failed
+del /q release_notes.tmp >nul 2>&1
+echo [ERROR] Failed to publish GitHub release.
+pause
+exit /b 1

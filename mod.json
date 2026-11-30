@@ -6,7 +6,7 @@
     "android": "2.2081",
     "ios": "2.2081"
   },
-  "version": "v6.0.1",
+  "version": "v6.0.2",
   "id": "rawtrampis.mod",
   "name": "RawTrampis",
   "links": {
@@ -27,7 +27,7 @@
   "developers": [
     "Trampis"
   ],
-  "description": "RawTrampis Pro v6.0.1 is Trampis’ customizable Geometry Dash practice, gameplay, and personal life-tracking toolkit. Featuring RAWTRAMPIS LIFE (Ctrl+N) running directly inside Geometry Dash via Qt 6 + QML iOS 27 Liquid Glass — with 7 complete themes & live previews, Insights analytics, RawTrampis Vault (28 collectibles across 7 rarity tiers including Secret), session history, and snapshot backups — alongside the MegaHack v9 Purple theme, expanded Bypass/Creator/Level/Player/Global/Utility tools, Pitch Shift Reverb Removal, Noclip Death Map, Pause Menu Icon Kit, and automatic updates.",
+  "description": "RawTrampis Pro v6.0.2 is Trampis’ customizable Geometry Dash practice, gameplay, and personal life-tracking toolkit. Featuring RAWTRAMPIS LIFE (Ctrl+N) running directly inside Geometry Dash via Qt 6 + QML iOS 27 Liquid Glass — with 7 complete themes & live previews, Insights analytics, RawTrampis Vault (28 collectibles across 7 rarity tiers including Secret), session history, and snapshot backups — alongside Auto Deafen chord recording for up to five simultaneously pressed keys, the MegaHack v9 Purple theme, expanded Bypass/Creator/Level/Player/Global/Utility tools, Pitch Shift Reverb Removal, Noclip Death Map, Pause Menu Icon Kit, and automatic updates.",
   "early-load": true,
   "resources": {
     "files": [

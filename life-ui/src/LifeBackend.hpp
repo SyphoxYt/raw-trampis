@@ -73,7 +73,7 @@ namespace lifeui {
         ~LifeBackend() override = default;
 
         void setViewportSize(int w, int h);
-        void setPanelVisibleState(bool vis);
+        Q_INVOKABLE void setPanelVisibleState(bool vis);
 
         double totalHours() const { return m_totalPlaytimeSec / 3600.0; }
         double totalDays() const { return m_totalPlaytimeSec / 86400.0; }
