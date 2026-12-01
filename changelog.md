@@ -1,6 +1,74 @@
 # RawTrampis Pro — Release History
 
-This changelog records the project’s user-visible changes from v1.0.0 through v6.0.2. The headings use Geode-supported color tags so important fixes and updates are easy to scan.
+This changelog records the project’s user-visible changes from v1.0.0 through v6.0.6. Changes are grouped by category for quick scanning.
+
+## v6.0.6 — Reliable Settings Import and Accelerated Numeric Controls
+
+### Fixed
+- Reworked first-launch settings import to use Geode’s queued popup manager. The prompt waits through scene transitions and other dialogs instead of being lost during startup timing.
+- Added a fresh v6.0.6 import marker and queued-source diagnostics. If no compatible menu file is present, the check remains eligible on the next menu entry.
+- Numeric controls now accelerate with faster cursor movement while keeping slow drags precise. Ctrl-click still opens exact text entry, and bounded values remain clamped.
+- Applied the same drag behavior to standalone label, opacity, offset, and event timing controls.
+
+### Updated
+- Bumped the mod, Qt Life runtime, description, documentation, and release publisher to v6.0.6.
+
+---
+
+## v6.0.5 — Keybinds, Settings Import, and Numeric Controls
+
+### Fixed
+- Auto Deafen now keeps the feature label distinct from its keybind, and the recorder is labeled **Record Deafen Keys**. Chords still capture up to five keys held together.
+- First-launch menu settings import runs after the main menu transition, retries while another alert is open, and logs detected source paths so failed detection is diagnosable. The one-time marker is only written after the user chooses Skip or Copy.
+- Search highlights matching controls inside a feature’s nested settings panel, including all controls under a matching feature.
+- Frame Extrapolation restores true player positions before each physics update, follows the active TPS setting, and resets its interpolation state on deaths and level resets.
+- Numeric controls across float and integer inputs, toggle values, and sliders support horizontal dragging and Ctrl-click exact entry with range clamping.
+
+### Updated
+- Bumped the mod, Qt Life runtime, description, documentation, and release publisher to v6.0.5.
+- Improved numeric-control tooltips to explain drag adjustment and exact entry.
+
+---
+
+## v6.0.4 — Settings, Keybind Capture, and Life Reliability
+
+### Added
+- Added settings import and export buttons to the RawTrampis tab. Imports require confirmation and apply only compatible RawTrampis settings.
+- Numeric settings now support horizontal drag adjustment while retaining direct text entry with Ctrl-click.
+- RawTrampis Life saves and restores its panel position and size across close/reopen and game launches.
+
+### Fixed
+- Auto Deafen now captures up to five keys held at the same time and saves the chord when all captured keys are released. Escape cancels capture.
+- Renamed the Auto Deafen threshold keybind control so its Keybinds tab label is clear.
+- Settings migration rechecks Mega Hack's local v9 settings path, waits for other dialogs to close, and uses a fresh v6.0.4 first-run marker.
+- Life menu close/reopen transitions always clear the external blur state and restore the correct cursor/menu visibility.
+
+### Updated
+- Bumped the mod, Qt Life runtime, package description, documentation, and release publisher to v6.0.4.
+- Reworked release notes into Added, Fixed, and Updated sections.
+
+---
+
+## v6.0.3 - Settings Import, Life Data Safety, and Input/Scaling Fixes
+
+Adds an opt-in first-launch settings import from detected Geometry Dash mod menus and fixes data integrity, key input, scaling, and release-package checks.
+
+### Added: First-Launch Settings Import
+- Detects installed Mega Hack, Eclipse Menu, OpenHack, and BetterEdit on the first launch after v6.0.3.
+- Asks before copying settings. Geode menu settings transfer matching options; Mega Hack v9 transfers supported shared numeric settings. Declining skips the one-time prompt.
+- Sets the default cheat indicator scale to 1.0.
+
+### Fixed: Data, Input, Scaling, and Release Reliability
+- Life imports are applied before shutdown saves; imports check successful atomic writes, exports preserve an existing destination if writing fails, and backups no longer overwrite same-second snapshots.
+- Life text focus now suppresses game keybinds, and common text editing/navigation keys are forwarded to its QML inputs.
+- Life panel sizing and drag-resize bounds respect the available viewport; desktop menu scale uses both display dimensions.
+- Auto Deafen rejects manually entered keys that cannot be synthesized on Windows.
+- Release publisher checks that the packaged mod manifest matches the requested version before publishing.
+
+### Updated: Version and Documentation
+- Updated package, Qt LIFE runtime, README, About, release description, and release publisher to v6.0.3.
+
+---
 
 ## v6.0.2 — LIFE Shortcut Repair, Auto Deafen Chords & Reliability Fixes
 

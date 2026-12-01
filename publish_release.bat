@@ -1,4 +1,4 @@
-@echo off
+﻿@echo off
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
@@ -20,12 +20,18 @@ if "%VERSION%"=="" (
     pause
     exit /b 1
 )
-if /I not "%VERSION%"=="v6.0.2" (
-    echo [ERROR] This publisher is prepared for v6.0.2, but mod.json says %VERSION%.
+if /I not "%VERSION%"=="v6.0.6" (
+    echo [ERROR] This publisher is prepared for v6.0.6, but mod.json says %VERSION%.
     pause
     exit /b 1
 )
 
+powershell -NoProfile -Command "Add-Type -AssemblyName System.IO.Compression.FileSystem; $z = [IO.Compression.ZipFile]::OpenRead('rawtrampis.mod.geode'); try { $entry = $z.GetEntry('mod.json'); if (-not $entry) { throw 'Package has no root mod.json' }; $reader = [IO.StreamReader]::new($entry.Open()); try { $packageVersion = ($reader.ReadToEnd() | ConvertFrom-Json).version } finally { $reader.Dispose() }; if ($packageVersion -ne '%VERSION%') { throw ('Package version ' + $packageVersion + ' does not match mod.json version %VERSION%') } } finally { $z.Dispose() }"
+if errorlevel 1 (
+    echo [ERROR] The .geode package does not match mod.json. Run build.ps1 before publishing.
+    pause
+    exit /b 1
+)
 echo Detected version from mod.json: %VERSION%
 echo Package: rawtrampis.mod.geode
 echo.
@@ -53,7 +59,7 @@ echo.
 echo [1/4] Updating README.md version header and extracting changelog...
 powershell -NoProfile -Command "$ver = '%VERSION%'; if (Test-Path 'README.md') { $readme = Get-Content 'README.md' -Raw -Encoding UTF8; $readme = $readme -replace '^# RawTrampis Pro v[0-9]+\.[0-9]+\.[0-9]+', ('# RawTrampis Pro ' + $ver); Set-Content 'README.md' -Value $readme -NoNewline -Encoding UTF8 }; $cl = Get-Content 'changelog.md' -Raw -Encoding UTF8; $m = [regex]::Match($cl, '(?s)(## ' + [regex]::Escape($ver) + '.*?)(?=\r?\n---|\z)'); if ($m.Success) { $notes = $m.Groups[1].Value -replace '<c-[0-9a-fA-F]+>', '' -replace '</c>', ''; Set-Content 'release_notes.tmp' -Value $notes.Trim() -Encoding UTF8 } else { throw ('No changelog section found for ' + $ver) }"
 if errorlevel 1 (
-    echo [ERROR] Could not prepare v6.0.2 release notes.
+    echo [ERROR] Could not prepare v6.0.6 release notes.
     del /q release_notes.tmp >nul 2>&1
     pause
     exit /b 1

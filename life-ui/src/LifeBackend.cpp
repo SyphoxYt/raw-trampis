@@ -8,6 +8,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSaveFile>
 #include <QSettings>
 #include <QUrl>
 #include <algorithm>
@@ -72,6 +73,26 @@ namespace lifeui {
         if (m_panelVisible == vis) return;
         m_panelVisible = vis;
         emit panelVisibilityChanged();
+    }
+
+    QVariantMap LifeBackend::loadPanelGeometry() const {
+        QSettings settings("RawTrampis", "RawTrampisLife");
+        const bool valid = settings.contains("panelGeometry/width") && settings.contains("panelGeometry/height");
+        return {
+            {"valid", valid},
+            {"x", settings.value("panelGeometry/x", 50).toDouble()},
+            {"y", settings.value("panelGeometry/y", 30).toDouble()},
+            {"width", settings.value("panelGeometry/width", 1060).toDouble()},
+            {"height", settings.value("panelGeometry/height", 660).toDouble()}
+        };
+    }
+
+    void LifeBackend::savePanelGeometry(double x, double y, double width, double height) {
+        QSettings settings("RawTrampis", "RawTrampisLife");
+        settings.setValue("panelGeometry/x", x);
+        settings.setValue("panelGeometry/y", y);
+        settings.setValue("panelGeometry/width", width);
+        settings.setValue("panelGeometry/height", height);
     }
 
     void LifeBackend::setThemeName(QString const& val) {
@@ -211,9 +232,8 @@ namespace lifeui {
             return false;
         }
         QDir().mkpath(m_backupsDir);
-        QString name = QString("life_backup_%1.json").arg(QDateTime::currentDateTime().toString("yyyyMMdd_hhmmss"));
+        QString name = QString("life_backup_%1.json").arg(QDateTime::currentDateTime().toString("yyyyMMdd_hhmmss_zzz"));
         QString dst = m_backupsDir + "/" + name;
-        if (QFile::exists(dst)) QFile::remove(dst);
         bool ok = QFile::copy(m_dataPath, dst);
         emit statusToast(ok ? "Snapshot Saved" : "Snapshot Failed", ok ? name : "Could not copy database");
         return ok;
@@ -243,8 +263,14 @@ namespace lifeui {
     bool LifeBackend::exportData(QString const& fileUrl) {
         QString path = fileUrl.startsWith("file:") ? QUrl(fileUrl).toLocalFile() : fileUrl;
         if (path.isEmpty() || !QFile::exists(m_dataPath)) return false;
-        if (QFile::exists(path)) QFile::remove(path);
-        bool ok = QFile::copy(m_dataPath, path);
+        QFile source(m_dataPath);
+        QSaveFile target(path);
+        bool ok = source.open(QIODevice::ReadOnly) && target.open(QIODevice::WriteOnly);
+        if (ok) {
+            auto bytes = source.readAll();
+            ok = !source.error() && target.write(bytes) == bytes.size() && target.commit();
+        }
+        if (!ok) target.cancelWriting();
         emit statusToast(ok ? "Export Complete" : "Export Failed", ok ? path : "Could not write file");
         return ok;
     }
@@ -253,17 +279,20 @@ namespace lifeui {
         QString path = fileUrl.startsWith("file:") ? QUrl(fileUrl).toLocalFile() : fileUrl;
         QFile f(path);
         if (!f.open(QIODevice::ReadOnly)) return false;
-        auto doc = QJsonDocument::fromJson(f.readAll());
-        if (!doc.isObject()) {
+        auto bytes = f.readAll();
+        auto doc = QJsonDocument::fromJson(bytes);
+        if (f.error() || !doc.isObject()) {
             emit statusToast("Import Failed", "Invalid RawTrampis Life JSON file");
             return false;
         }
-        appendAction({{"type", "import"}, {"path", path}});
-        QFile out(m_dataPath);
-        if (out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-            out.write(doc.toJson(QJsonDocument::Indented));
-            out.close();
+        QSaveFile out(m_dataPath);
+        auto output = doc.toJson(QJsonDocument::Indented);
+        if (!out.open(QIODevice::WriteOnly) || out.write(output) != output.size() || !out.commit()) {
+            out.cancelWriting();
+            emit statusToast("Import Failed", "Could not write career data");
+            return false;
         }
+        appendAction({{"type", "import"}, {"path", path}});
         reloadData();
         emit statusToast("Vault & Career Restored", "Backup imported successfully");
         return true;
@@ -791,7 +820,7 @@ namespace lifeui {
             out.push_back(QVariantMap{
                 {"title", "Start Playing to Unlock Insights"},
                 {"headline", "No Sessions Yet"},
-                {"detail", "Play any level with RawTrampis v6.0.2 loaded — playtime, efficiency trends, weekday patterns, and comparisons appear automatically."}
+                {"detail", "Play any level with RawTrampis v6.0.6 loaded — playtime, efficiency trends, weekday patterns, and comparisons appear automatically."}
             });
             return out;
         }

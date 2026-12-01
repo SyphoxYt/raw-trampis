@@ -78,9 +78,18 @@ namespace eclipse::hacks::Global {
                 : 240.0;
             if (tps <= 0.0) tps = 240.0;
 
-            auto timeWarp = std::min(m_gameState.m_timeWarp, 1.f);
+            auto timeWarp = m_gameState.m_timeWarp;
+            if (!std::isfinite(timeWarp) || timeWarp <= 0.f) {
+                fields->m_hasPrev = false;
+                fields->m_accum = 0.0;
+                return;
+            }
             double spt = static_cast<double>(timeWarp) / tps;
-            if (spt <= 0.0) return;
+            if (!std::isfinite(spt) || spt <= 0.0) {
+                fields->m_hasPrev = false;
+                fields->m_accum = 0.0;
+                return;
+            }
 
             // Match GD's getModifiedDelta rounding so m_accum tracks the exact sub-tick phase
             fields->m_accum += static_cast<double>(dt);

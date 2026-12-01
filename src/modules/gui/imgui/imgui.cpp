@@ -2,6 +2,7 @@
 #include <imgui-cocos.hpp>
 #include <utils.hpp>
 #include <misc/cpp/imgui_stdlib.h>
+#include <algorithm>
 #include <modules/config/config.hpp>
 #include <modules/gui/gui.hpp>
 #include <modules/gui/components/base-component.hpp>
@@ -258,7 +259,8 @@ namespace eclipse::gui::imgui {
     }
 
     void ImGuiRenderer::draw() {
-        auto scale = ImGui::GetIO().DisplaySize.x / 1920.f;
+        auto displaySize = ImGui::GetIO().DisplaySize;
+        auto scale = std::min(displaySize.x / 1920.f, displaySize.y / 1080.f);
         // Display size is stable for nearly every frame. Avoid rewriting the
         // temporary config map continuously; refresh only when resolution changes.
         static float lastScale = -1.f;

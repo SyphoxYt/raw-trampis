@@ -435,5 +435,6 @@ extern "C" __declspec(dllexport) bool life_core_is_text_input_focused() {
     if (!g_state || !g_state->quickWindow) return false;
     QQuickItem* focusItem = g_state->quickWindow->activeFocusItem();
     if (!focusItem) return false;
-    return focusItem->flags().testFlag(QQuickItem::ItemAcceptsInputMethod);
+    return focusItem->flags().testFlag(QQuickItem::ItemAcceptsInputMethod) &&
+        QString::fromLatin1(focusItem->metaObject()->className()).contains("TextInput");
 }

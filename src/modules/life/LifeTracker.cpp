@@ -106,6 +106,9 @@ namespace eclipse::life {
 
     void LifeTracker::shutdown() {
         std::lock_guard lock(m_mutex);
+        // Apply imports queued by the in-game Life UI before persisting the
+        // tracker's in-memory state, otherwise shutdown can overwrite them.
+        consumePendingActionsLocked();
         if (m_inLevel) {
             if (m_activeSession.durationSec >= 1.0 || m_activeSession.attempts > 0 || m_activeSession.deaths > 0) {
                 m_activeSession.endTime = nowUnix();

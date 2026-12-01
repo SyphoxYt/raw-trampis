@@ -31,6 +31,14 @@ Item {
     property bool _posInitialized: false
 
     readonly property int resizeMargin: 8
+    function clampPanelWidth(value, available) {
+        available = Math.max(1, available)
+        return Math.max(Math.min(760, available), Math.min(available, value))
+    }
+    function clampPanelHeight(value, available) {
+        available = Math.max(1, available)
+        return Math.max(Math.min(480, available), Math.min(available, value))
+    }
     readonly property var sectionTitles: [
         "Career Overview",
         "Levels Library",
@@ -43,8 +51,8 @@ Item {
     ]
 
     function clampPanelBounds() {
-        var vw = Math.max(840, root.width)
-        var vh = Math.max(540, root.height)
+        var vw = Math.max(1, root.width)
+        var vh = Math.max(1, root.height)
         if (!_posInitialized) {
             panelW = Math.min(1120, Math.round(vw * 0.86))
             panelH = Math.min(720, Math.round(vh * 0.86))
@@ -53,10 +61,12 @@ Item {
             _posInitialized = true
             return
         }
-        panelW = Math.max(760, Math.min(vw - 24, panelW))
-        panelH = Math.max(480, Math.min(vh - 24, panelH))
-        panelX = Math.max(12, Math.min(vw - panelW - 12, panelX))
-        panelY = Math.max(12, Math.min(vh - panelH - 12, panelY))
+        panelW = clampPanelWidth(panelW, vw - 24)
+        panelH = clampPanelHeight(panelH, vh - 24)
+        var mx = Math.min(12, Math.max(0, (vw - panelW) / 2))
+        var my = Math.min(12, Math.max(0, (vh - panelH) / 2))
+        panelX = Math.max(mx, Math.min(vw - panelW - mx, panelX))
+        panelY = Math.max(my, Math.min(vh - panelH - my, panelY))
     }
 
     onWidthChanged: clampPanelBounds()
@@ -79,6 +89,8 @@ Item {
 
     function closeDashboard() {
         if (isClosing) return
+        persistGeometryTimer.stop()
+        persistPanelGeometry()
         if (badgeModal.isOpen) badgeModal.close()
         isClosing = true
         if (Motion.reduced) {
@@ -215,8 +227,8 @@ Item {
 
         readonly property real targetX: root.isMaximized ? 18 : root.panelX
         readonly property real targetY: root.isMaximized ? 18 : root.panelY
-        readonly property real targetW: root.isMaximized ? Math.max(820, root.width - 36) : root.panelW
-        readonly property real targetH: root.isMaximized ? Math.max(520, root.height - 36) : root.panelH
+        readonly property real targetW: root.isMaximized ? Math.max(1, root.width - 36) : root.panelW
+        readonly property real targetH: root.isMaximized ? Math.max(1, root.height - 36) : root.panelH
 
         visible: !root.isMinimized && root.panelProgress > 0.01
         x: targetX
@@ -578,7 +590,7 @@ Item {
             onPositionChanged: function(m) {
                 if (!pressed) return
                 var cur = mapToItem(root, m.x, m.y).x
-                root.panelW = Math.max(760, Math.min(root.width - root.panelX - 12, startW + (cur - startX)))
+                root.panelW = root.clampPanelWidth(startW + (cur - startX), root.width - root.panelX - 12)
             }
         }
         MouseArea {
@@ -592,7 +604,7 @@ Item {
             onPositionChanged: function(m) {
                 if (!pressed) return
                 var cur = mapToItem(root, m.x, m.y).y
-                root.panelH = Math.max(480, Math.min(root.height - root.panelY - 12, startH + (cur - startY)))
+                root.panelH = root.clampPanelHeight(startH + (cur - startY), root.height - root.panelY - 12)
             }
         }
         MouseArea {
@@ -606,7 +618,7 @@ Item {
             onPositionChanged: function(m) {
                 if (!pressed) return
                 var dx = mapToItem(root, m.x, m.y).x - startX
-                var newW = Math.max(760, Math.min(origX + origW - 12, origW - dx))
+                var newW = root.clampPanelWidth(origW - dx, origX + origW - 12)
                 root.panelX = origX + (origW - newW)
                 root.panelW = newW
             }
@@ -622,7 +634,7 @@ Item {
             onPositionChanged: function(m) {
                 if (!pressed) return
                 var dy = mapToItem(root, m.x, m.y).y - startY
-                var newH = Math.max(480, Math.min(origY + origH - 12, origH - dy))
+                var newH = root.clampPanelHeight(origH - dy, origY + origH - 12)
                 root.panelY = origY + (origH - newH)
                 root.panelH = newH
             }
@@ -641,8 +653,8 @@ Item {
             onPositionChanged: function(m) {
                 if (!pressed) return
                 var p = mapToItem(root, m.x, m.y)
-                root.panelW = Math.max(760, Math.min(root.width - root.panelX - 12, origW + (p.x - startX)))
-                root.panelH = Math.max(480, Math.min(root.height - root.panelY - 12, origH + (p.y - startY)))
+                root.panelW = root.clampPanelWidth(origW + (p.x - startX), root.width - root.panelX - 12)
+                root.panelH = root.clampPanelHeight(origH + (p.y - startY), root.height - root.panelY - 12)
             }
         }
         // Bottom-Left Corner Resize
@@ -659,10 +671,10 @@ Item {
             onPositionChanged: function(m) {
                 if (!pressed) return
                 var p = mapToItem(root, m.x, m.y)
-                var newW = Math.max(760, Math.min(origX + origW - 12, origW - (p.x - startX)))
+                var newW = root.clampPanelWidth(origW - (p.x - startX), origX + origW - 12)
                 root.panelX = origX + (origW - newW)
                 root.panelW = newW
-                root.panelH = Math.max(480, Math.min(root.height - root.panelY - 12, origH + (p.y - startY)))
+                root.panelH = root.clampPanelHeight(origH + (p.y - startY), root.height - root.panelY - 12)
             }
         }
         // Top-Right Corner Resize
@@ -679,8 +691,8 @@ Item {
             onPositionChanged: function(m) {
                 if (!pressed) return
                 var p = mapToItem(root, m.x, m.y)
-                root.panelW = Math.max(760, Math.min(root.width - root.panelX - 12, origW + (p.x - startX)))
-                var newH = Math.max(480, Math.min(origY + origH - 12, origH - (p.y - startY)))
+                root.panelW = root.clampPanelWidth(origW + (p.x - startX), root.width - root.panelX - 12)
+                var newH = root.clampPanelHeight(origH - (p.y - startY), origY + origH - 12)
                 root.panelY = origY + (origH - newH)
                 root.panelH = newH
             }
@@ -699,8 +711,8 @@ Item {
             onPositionChanged: function(m) {
                 if (!pressed) return
                 var p = mapToItem(root, m.x, m.y)
-                var newW = Math.max(760, Math.min(origX + origW - 12, origW - (p.x - startX)))
-                var newH = Math.max(480, Math.min(origY + origH - 12, origH - (p.y - startY)))
+                var newW = root.clampPanelWidth(origW - (p.x - startX), origX + origW - 12)
+                var newH = root.clampPanelHeight(origH - (p.y - startY), origY + origH - 12)
                 root.panelX = origX + (origW - newW)
                 root.panelY = origY + (origH - newH)
                 root.panelW = newW

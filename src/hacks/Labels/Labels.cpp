@@ -360,7 +360,7 @@ namespace eclipse::hacks::Labels {
             auto tab = gui::MenuTab::find("tab.labels");
             config::setIfEmpty("labels.visible", true);
             config::setIfEmpty("labels.cheat-indicator.endscreen", true);
-            config::setIfEmpty("labels.cheat-indicator.scale", 0.5f);
+            config::setIfEmpty("labels.cheat-indicator.scale", 1.0f);
             config::setIfEmpty("labels.cheat-indicator.opacity", 0.35f);
 
             s_labels = config::get<std::vector<labels::LabelSettings>>("labels", DEFAULT_LABELS);

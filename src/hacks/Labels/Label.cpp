@@ -39,7 +39,7 @@ namespace eclipse::hacks::Labels {
         }
 
         label->setVisible(true);
-        label->setScale(config::get<"labels.cheat-indicator.scale", double>(0.5f));
+        label->setScale(config::get<"labels.cheat-indicator.scale", double>(1.0f));
         label->setOpacity(
             static_cast<GLubyte>(config::get<"labels.cheat-indicator.opacity", double>(0.35f) * 255)
         );

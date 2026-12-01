@@ -10,6 +10,7 @@
 #include <modules/gui/imgui/imgui.hpp>
 #include <modules/hack/hack.hpp>
 #include <modules/i18n/translations.hpp>
+#include <modules/life/LifeOverlay.hpp>
 
 #ifdef GEODE_IS_WINDOWS
 #include <Geode/modify/CCEGLView.hpp>
@@ -288,6 +289,7 @@ namespace eclipse::keybinds {
     }
 
     inline bool shouldIgnoreInputs() {
+        if (eclipse::life::isTextInputFocused()) return true;
         // Ignore if imgui is capturing inputs or if the keyboard is being used
         if (gui::imgui::ImGuiRenderer::get() && ImGui::GetIO().WantTextInput)
             return true;
@@ -307,6 +309,8 @@ namespace eclipse::keybinds {
         // Repeat event arrives. Treat it as one press so toggles cannot reopen
         // immediately after closing.
         if (wasDown) return;
+
+        if (eclipse::life::isTextInputFocused()) return;
 
         // The menu hotkey must remain available even while another keybind
         // capture listener or an ImGui text field is active. Treat configured
@@ -386,6 +390,7 @@ namespace eclipse::keybinds {
 
     void Manager::registerKeyRelease(KeyEvent key) {
         m_keyStates[key.props.key] = false;
+        if (eclipse::life::isTextInputFocused()) return;
         for (auto& listener : m_globalListeners) {
             if (listener(key)) {
                 return;

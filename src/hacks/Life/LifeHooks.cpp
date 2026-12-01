@@ -183,9 +183,11 @@ namespace {
             ImGuiCocos::get().setVisible(true);
             float blurMult = g_core.getBlur ? g_core.getBlur() : 1.0f;
             eclipse::gui::blur::setExternalBlur(true, blurMult);
-        } else if (!nowVisible && g_core.wasVisible) {
+        } else if (!nowVisible) {
             eclipse::gui::blur::setExternalBlur(false);
-            if (!eclipse::gui::Engine::get().isToggled()) {
+            bool menuVisible = eclipse::gui::Engine::get().isToggled();
+            ImGuiCocos::get().setVisible(menuVisible);
+            if (!menuVisible) {
                 eclipse::utils::updateCursorState(false);
             }
         } else if (nowVisible && g_core.getBlur) {
@@ -196,6 +198,10 @@ namespace {
 }
 
 namespace eclipse::life {
+    bool isTextInputFocused() {
+        return g_core.initialized && g_core.isTextFocused && g_core.isTextFocused();
+    }
+
     bool isOverlayVisible() {
         return g_core.initialized && g_core.isVisible && g_core.isVisible();
     }
@@ -259,17 +265,20 @@ namespace eclipse::life {
                 { ImGuiKey_DownArrow, 0x01000015 },
                 { ImGuiKey_Home,      0x01000010 },
                 { ImGuiKey_End,       0x01000011 },
-                { ImGuiKey_Tab,       0x01000001 }
+                { ImGuiKey_Tab,       0x01000001 },
+                { ImGuiKey_PageUp,    0x01000016 },
+                { ImGuiKey_PageDown,  0x01000017 },
+                { ImGuiKey_A,         'A' },
+                { ImGuiKey_C,         'C' },
+                { ImGuiKey_V,         'V' },
+                { ImGuiKey_X,         'X' },
+                { ImGuiKey_Z,         'Z' }
             };
             for (auto const& k : keys) {
                 if (ImGui::IsKeyPressed(k.ik, true)) {
                     g_core.sendKey(k.qtKey, true, mods, L"");
                     g_core.sendKey(k.qtKey, false, mods, L"");
                 }
-            }
-            if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_A, false)) {
-                g_core.sendKey(0x41, true, mods, L"a");
-                g_core.sendKey(0x41, false, mods, L"a");
             }
         }
 
@@ -374,6 +383,8 @@ namespace eclipse::hacks::Life {
             eclipse::life::LifeTracker::get().saveNow(false);
 
             if (!ensureCoreLoadedAndInitialized()) {
+                eclipse::gui::blur::setExternalBlur(false);
+                g_core.wasVisible = false;
                 return;
             }
 
@@ -549,6 +560,9 @@ namespace eclipse::hacks::Life {
 }
 
 $on_game(Exiting) {
+    eclipse::gui::blur::setExternalBlur(false);
+    if (!eclipse::gui::Engine::get().isToggled()) eclipse::utils::updateCursorState(false);
+    g_core.wasVisible = false;
     if (g_core.glTex) {
         glDeleteTextures(1, &g_core.glTex);
         g_core.glTex = 0;

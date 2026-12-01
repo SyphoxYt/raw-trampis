@@ -74,6 +74,8 @@ namespace lifeui {
 
         void setViewportSize(int w, int h);
         Q_INVOKABLE void setPanelVisibleState(bool vis);
+        Q_INVOKABLE QVariantMap loadPanelGeometry() const;
+        Q_INVOKABLE void savePanelGeometry(double x, double y, double width, double height);
 
         double totalHours() const { return m_totalPlaytimeSec / 3600.0; }
         double totalDays() const { return m_totalPlaytimeSec / 86400.0; }

@@ -2,7 +2,7 @@
 #include <modules/gui/gui.hpp>
 #include <modules/gui/components/button.hpp>
 #include <modules/gui/components/float-toggle.hpp>
-#include <modules/gui/components/input-text.hpp>
+#include <modules/gui/components/label.hpp>
 #include <modules/hack/hack.hpp>
 #include <modules/keybinds/manager.hpp>
 
@@ -19,14 +19,14 @@
 namespace eclipse::hacks::Level {
     namespace {
         constexpr std::string_view kChordConfig = "level.autodeafen.chord";
-        constexpr std::string_view kChordInput = "level.autodeafen.chord-input";
         constexpr size_t kMaxChordKeys = 5;
 
         bool s_isDeafened = false;
         bool s_isCapturingChord = false;
         bool s_chordCaptureListenerAdded = false;
         std::vector<keybinds::Keys> s_recordedChord;
-        gui::InputTextComponent* s_chordInputComponent = nullptr;
+        std::unordered_set<keybinds::Keys> s_pressedChord;
+        gui::LabelComponent* s_chordLabelComponent = nullptr;
 
         std::string chordToString(std::vector<keybinds::Keys> const& keys) {
             std::string result;
@@ -36,6 +36,10 @@ namespace eclipse::hacks::Level {
             }
             return result;
         }
+
+#ifdef GEODE_IS_WINDOWS
+        WORD keyToVK(keybinds::Keys key);
+#endif
 
         std::vector<keybinds::Keys> parseChord(std::string const& text) {
             std::vector<keybinds::Keys> result;
@@ -61,6 +65,9 @@ namespace eclipse::hacks::Level {
                     result.size() >= kMaxChordKeys) {
                     return {};
                 }
+#ifdef GEODE_IS_WINDOWS
+                if (keyToVK(match) == 0) return {};
+#endif
                 result.push_back(match);
                 if (end == std::string::npos) break;
                 start = end + 3;
@@ -156,16 +163,18 @@ namespace eclipse::hacks::Level {
             }
             auto text = chordToString(s_recordedChord);
             config::set<std::string>(kChordConfig, text);
-            if (s_chordInputComponent) s_chordInputComponent->setValue(text);
+            if (s_chordLabelComponent) s_chordLabelComponent->setText(fmt::format("Deafen Chord: {}", text));
             s_isCapturingChord = false;
+            s_pressedChord.clear();
             geode::Notification::create(fmt::format("Deafen chord set: {}", text), geode::NotificationIcon::Info)->show();
         }
 
         void beginChordCapture() {
             s_recordedChord.clear();
+            s_pressedChord.clear();
             s_isCapturingChord = true;
             geode::Notification::create(
-                "Record up to 5 keys one at a time, then press Enter to save. Escape cancels.",
+                "Hold your key combination together, then release all keys to save (up to 5). Escape cancels.",
                 geode::NotificationIcon::Info
             )->show();
         }
@@ -229,29 +238,12 @@ namespace eclipse::hacks::Level {
             tab->addFloatToggle("level.autodeafen", 1.f, 99.f, "%.0f%%")
                ->handleKeybinds()
                ->setDescription();
-            s_chordInputComponent = tab->addInputText("level.autodeafen.chord", kChordInput.data())
-                ->setDescription(
-                    "Edit the chord using key names separated by +, for example: Shift + ' + 0. "
-                    "Use Record Deafen Keys to capture keys by pressing them one at a time."
-                );
-            s_chordInputComponent->setValue(config::get<std::string>(kChordConfig, "F10"));
-            s_chordInputComponent->callback([](std::string value) {
-                auto chord = parseChord(value);
-                if (!chord.empty()) {
-                    auto normalized = chordToString(chord);
-                    config::set<std::string>(kChordConfig, normalized);
-                    if (s_chordInputComponent) s_chordInputComponent->setValue(normalized);
-                } else if (s_chordInputComponent) {
-                    s_chordInputComponent->setValue(config::get<std::string>(kChordConfig, "F10"));
-                    geode::Notification::create(
-                        "Invalid Deafen Chord: use up to 5 distinct supported key names separated by +.",
-                        geode::NotificationIcon::Error
-                    )->show();
-                }
-            });
+            s_chordLabelComponent = tab->addLabel("level.autodeafen.chord-label");
+            s_chordLabelComponent->setText(fmt::format("Deafen Chord: {}", config::get<std::string>(kChordConfig, "F10")));
+            s_chordLabelComponent->setDescription("Use the capture button, press the keys together, and release them to save. Up to five keys are supported.");
             tab->addButton("level.autodeafen.capture")
                ->setDescription(
-                   "Starts chord recording. Press up to five keys, then Enter to save; Escape cancels."
+                   "Click to start capture, hold the desired keys together, then release all keys to save. Escape cancels."
                )
                ->callback([] { beginChordCapture(); });
 
@@ -263,13 +255,9 @@ namespace eclipse::hacks::Level {
                         if (event.down) {
                             s_isCapturingChord = false;
                             s_recordedChord.clear();
+                            s_pressedChord.clear();
                             geode::Notification::create("Chord recording cancelled", geode::NotificationIcon::Info)->show();
                         }
-                        return true;
-                    }
-                    if (!event.down) return true;
-                    if (event.props.key == keybinds::Keys::Enter || event.props.key == keybinds::Keys::NumPadEnter) {
-                        saveCapturedChord();
                         return true;
                     }
                     if (event.props.key == keybinds::Keys::MouseLeft ||
@@ -281,13 +269,23 @@ namespace eclipse::hacks::Level {
                         event.props.key == keybinds::Keys::None) {
                         return true;
                     }
-                    if (keyToVK(event.props.key) == 0) return true;
-                    if (std::find(s_recordedChord.begin(), s_recordedChord.end(), event.props.key) == s_recordedChord.end()) {
-                        if (s_recordedChord.size() >= kMaxChordKeys) {
-                            geode::Notification::create("Chord is full. Press Enter to save the first five keys.", geode::NotificationIcon::Error)->show();
-                        } else {
+                    if (event.down) {
+                        if (s_pressedChord.contains(event.props.key)) return true;
+                        if (keyToVK(event.props.key) == 0) return true;
+                        if (std::find(s_recordedChord.begin(), s_recordedChord.end(), event.props.key) == s_recordedChord.end()) {
+                            if (s_recordedChord.size() >= kMaxChordKeys) {
+                                s_isCapturingChord = false;
+                                s_recordedChord.clear();
+                                s_pressedChord.clear();
+                                geode::Notification::create("Chord limit is five keys; capture cancelled.", geode::NotificationIcon::Error)->show();
+                                return true;
+                            }
                             s_recordedChord.push_back(event.props.key);
                         }
+                        s_pressedChord.insert(event.props.key);
+                    } else {
+                        s_pressedChord.erase(event.props.key);
+                        if (s_pressedChord.empty() && !s_recordedChord.empty()) saveCapturedChord();
                     }
                     return true;
                 });

@@ -655,7 +655,7 @@
   "shortcuts.clipsy": "Open Clipsy",
   "shortcuts.clipsy.desc": "Opens new chat with Clipsy - an AI chatbot",
   "tab.rawtrampis": "RawTrampis",
-  "rawtrampis.pro-label": "RawTrampis Pro  |  Version 6.0.2",
+  "rawtrampis.pro-label": "RawTrampis Pro  |  Version 6.0.6",
   "bypass.challengelevel": "Challenge Level",
   "bypass.challengelevel.desc": "Unlocks The Challenge without needing 200 diamonds.",
   "bypass.keymaster": "Keymaster",
@@ -743,7 +743,15 @@
   "life.prevent-during-gameplay.desc": "Prevents Ctrl+N from opening RawTrampis Life mid-attempt unless the level is paused or completed.",
   "life.toggleKeybind": "Toggle RawTrampis Life",
   "level.autodeafen.chord-input": "Deafen Chord",
-  "level.autodeafen.chord-input.desc": "The current combination of up to five keys. You can edit the key names separated by +.",
+  "level.autodeafen.chord-input.desc": "Current Auto Deafen key combination.",
   "level.autodeafen.capture": "Record Deafen Keys",
-  "level.autodeafen.capture.desc": "Press up to five keys one at a time, then Enter to save the chord. Escape cancels recording."
+  "level.autodeafen.capture.desc": "Click to record, hold up to five keys together, then release them to save. Escape cancels.",
+  "level.autodeafen.keybind": "Auto Deafen",
+  "level.autodeafen.keybind.desc": "Toggle Auto Deafen.",
+  "level.autodeafen.chord-label": "Deafen Chord",
+  "level.autodeafen.chord-label.desc": "The current captured combination, containing up to five keys.",
+  "rawtrampis.export-settings": "Export Settings",
+  "rawtrampis.export-settings.desc": "Save your RawTrampis settings to a JSON file.",
+  "rawtrampis.import-settings": "Import Settings",
+  "rawtrampis.import-settings.desc": "Import compatible settings from a RawTrampis JSON export."
 }

@@ -55,6 +55,16 @@ namespace eclipse::gui::imgui {
 
     static std::string s_pendingKeybindCapture;
 
+    static float acceleratedDragSpeed(float baseSpeed) {
+        auto const& io = ImGui::GetIO();
+        if (!ImGui::IsMouseDragging(ImGuiMouseButton_Left) || io.DeltaTime <= 0.f) return baseSpeed;
+        // Scale per-pixel drag speed with cursor velocity so a quick sweep changes
+        // large ranges faster, while slow movement remains precise. Cap at 8x.
+        auto pixelsPerSecond = std::abs(io.MouseDelta.x) / io.DeltaTime;
+        auto factor = 1.f + std::min(pixelsPerSecond / 1200.f, 7.f);
+        return baseSpeed * factor;
+    }
+
     std::vector<std::string> THEME_NAMES = {
         "ImGui", "MegaHack", "MegaOverlay", "Gruvbox", "OpenHack"
     };
@@ -402,7 +412,7 @@ namespace eclipse::gui::imgui {
             ImGui::PushStyleColor(ImGuiCol_Text, static_cast<ImVec4>(ThemeManager::get()->getSearchedColor()));
 
         ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.35f);
-        if (ImGui::SliderFloat(i18n::get(slider->getTitle()).data(), &value, slider->getMin(), slider->getMax(), slider->getFormat().c_str())) {
+        if (ImGui::DragFloat(i18n::get(slider->getTitle()).data(), &value, acceleratedDragSpeed(0.01f), slider->getMin(), slider->getMax(), slider->getFormat().c_str(), ImGuiSliderFlags_AlwaysClamp)) {
             slider->setValue(value);
             slider->triggerCallback(value);
         }
@@ -410,7 +420,10 @@ namespace eclipse::gui::imgui {
         if (slider->getFlags() & ComponentFlags::SearchedFor)
             ImGui::PopStyleColor();
 
-        handleTooltip(slider->getDescription());
+        auto description = slider->getDescription();
+        handleTooltip(description.empty()
+            ? "Drag horizontally; move faster for larger changes. Ctrl-click to type an exact value."
+            : description + "\nDrag faster for larger changes; Ctrl-click to type an exact value.");
         ImGui::PopItemWidth();
     }
 
@@ -419,7 +432,8 @@ namespace eclipse::gui::imgui {
         auto title = i18n::get(inputFloat->getTitle());
 
         ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.35f);
-        if (ImGui::InputFloat(fmt::format("##{}", title).c_str(), &value, 0, 0, inputFloat->getFormat().c_str())) {
+        if (ImGui::DragFloat(fmt::format("##{}", title).c_str(), &value, acceleratedDragSpeed(0.01f),
+                inputFloat->getMin(), inputFloat->getMax(), inputFloat->getFormat().c_str(), ImGuiSliderFlags_AlwaysClamp)) {
             value = std::clamp(value, inputFloat->getMin(), inputFloat->getMax());
             inputFloat->setValue(value);
             inputFloat->triggerCallback(value);
@@ -435,7 +449,10 @@ namespace eclipse::gui::imgui {
         if (inputFloat->getFlags() & ComponentFlags::SearchedFor)
             ImGui::PopStyleColor();
 
-        handleTooltip(inputFloat->getDescription());
+        auto description = inputFloat->getDescription();
+        handleTooltip(description.empty()
+            ? "Drag horizontally; move faster for larger changes. Ctrl-click to type an exact value."
+            : description + "\nDrag faster for larger changes; Ctrl-click to type an exact value.");
         ImGui::PopItemWidth();
     }
 
@@ -444,7 +461,8 @@ namespace eclipse::gui::imgui {
         auto title = i18n::get(inputInt->getTitle());
 
         ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.35f);
-        if (ImGui::InputInt(fmt::format("##{}", title).c_str(), &value, 0, 0)) {
+        if (ImGui::DragInt(fmt::format("##{}", title).c_str(), &value, acceleratedDragSpeed(1.f),
+                inputInt->getMin(), inputInt->getMax(), "%d", ImGuiSliderFlags_AlwaysClamp)) {
             value = std::clamp(value, inputInt->getMin(), inputInt->getMax());
             inputInt->setValue(value);
             inputInt->triggerCallback(value);
@@ -460,7 +478,10 @@ namespace eclipse::gui::imgui {
         if (inputInt->getFlags() & ComponentFlags::SearchedFor)
             ImGui::PopStyleColor();
 
-        handleTooltip(inputInt->getDescription());
+        auto description = inputInt->getDescription();
+        handleTooltip(description.empty()
+            ? "Drag horizontally; move faster for larger changes. Ctrl-click to type an exact value."
+            : description + "\nDrag faster for larger changes; Ctrl-click to type an exact value.");
         ImGui::PopItemWidth();
     }
 
@@ -470,7 +491,8 @@ namespace eclipse::gui::imgui {
         auto title = i18n::get_(intToggle->getTitle());
 
         ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.35f);
-        if (ImGui::InputInt(fmt::format("##{}", title).c_str(), &value, 0, 0)) {
+        if (ImGui::DragInt(fmt::format("##{}", title).c_str(), &value, acceleratedDragSpeed(1.f),
+                intToggle->getMin(), intToggle->getMax(), "%d", ImGuiSliderFlags_AlwaysClamp)) {
             value = std::clamp(value, intToggle->getMin(), intToggle->getMax());
             intToggle->setValue(value);
             intToggle->triggerCallback(value);
@@ -478,6 +500,11 @@ namespace eclipse::gui::imgui {
         ImGui::PopItemWidth();
 
         ImGui::SameLine(0, 1);
+
+        auto description = intToggle->getDescription();
+        handleTooltip(description.empty()
+            ? "Drag horizontally; move faster for larger changes. Ctrl-click to type an exact value."
+            : description + "\nDrag faster for larger changes; Ctrl-click to type an exact value.");
 
         if (this->checkbox(title, state, intToggle->getFlags() & ComponentFlags::SearchedFor, [intToggle] {
             handleTooltip(intToggle->getDescription());
@@ -495,12 +522,18 @@ namespace eclipse::gui::imgui {
         auto title = i18n::get_(floatToggle->getTitle());
 
         ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.35f);
-        if (ImGui::InputFloat(fmt::format("##{}", title).c_str(), &value, 0, 0, floatToggle->getFormat().c_str())) {
+        if (ImGui::DragFloat(fmt::format("##{}", title).c_str(), &value, acceleratedDragSpeed(0.01f),
+                floatToggle->getMin(), floatToggle->getMax(), floatToggle->getFormat().c_str(), ImGuiSliderFlags_AlwaysClamp)) {
             value = std::clamp(value, floatToggle->getMin(), floatToggle->getMax());
             floatToggle->setValue(value);
             floatToggle->triggerCallback(value);
         }
         ImGui::PopItemWidth();
+
+        auto description = floatToggle->getDescription();
+        handleTooltip(description.empty()
+            ? "Drag horizontally; move faster for larger changes. Ctrl-click to type an exact value."
+            : description + "\nDrag faster for larger changes; Ctrl-click to type an exact value.");
 
         ImGui::SameLine(0, 1);
 
@@ -766,7 +799,7 @@ namespace eclipse::gui::imgui {
             }
 
             auto labelScale = settings->scale;
-            if (ImGui::InputFloat(i18n::get("labels.scale").data(), &labelScale, 0.f, 0.f, "%.2f")) {
+            if (ImGui::DragFloat(i18n::get("labels.scale").data(), &labelScale, acceleratedDragSpeed(0.01f), 0.f, 0.f, "%.2f", ImGuiSliderFlags_AlwaysClamp)) {
                 settings->scale = std::clamp(labelScale, 0.0f, 10.0f);
                 labelSettings->triggerEditCallback();
             }
@@ -778,7 +811,7 @@ namespace eclipse::gui::imgui {
             }
 
             auto opacity = settings->color.a;
-            if (ImGui::InputFloat(i18n::get("labels.opacity").data(), &opacity, 0.0f, 1.0f)) {
+            if (ImGui::DragFloat(i18n::get("labels.opacity").data(), &opacity, acceleratedDragSpeed(0.01f), 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp)) {
                 settings->color.a = opacity;
                 labelSettings->triggerEditCallback();
             }
@@ -803,7 +836,7 @@ namespace eclipse::gui::imgui {
 
             if (absolute) {
                 auto offset = settings->offset;
-                if (ImGui::InputFloat2(i18n::get("labels.offset").data(), reinterpret_cast<float*>(&offset), "%.2f")) {
+                if (ImGui::DragFloat2(i18n::get("labels.offset").data(), reinterpret_cast<float*>(&offset), acceleratedDragSpeed(0.01f), 0.f, 0.f, "%.2f", ImGuiSliderFlags_AlwaysClamp)) {
                     settings->offset = offset;
                     labelSettings->triggerEditCallback();
                 }
@@ -840,7 +873,7 @@ namespace eclipse::gui::imgui {
                                 changed = true;
                             }
                             if (hasScale) {
-                                changed |= ImGui::InputFloat(i18n::get("labels.scale").data(), &event.scale.value(), 0.f, 0.f, "%.2f");
+                                changed |= ImGui::DragFloat(i18n::get("labels.scale").data(), &event.scale.value(), acceleratedDragSpeed(0.01f), 0.f, 0.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
                             }
                         }
 
@@ -864,7 +897,7 @@ namespace eclipse::gui::imgui {
                                 changed = true;
                             }
                             if (hasOpacity) {
-                                changed |= ImGui::InputFloat(i18n::get("labels.opacity").data(), &event.opacity.value(), 0.f, 1.f);
+                                changed |= ImGui::DragFloat(i18n::get("labels.opacity").data(), &event.opacity.value(), acceleratedDragSpeed(0.01f), 0.f, 1.f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
                             }
                         }
 
@@ -884,9 +917,9 @@ namespace eclipse::gui::imgui {
                             }
                         }
 
-                        changed |= ImGui::InputFloat(i18n::get("labels.events.delay").data(), &event.delay, 0.f, 0.f, "%.2f");
-                        changed |= ImGui::InputFloat(i18n::get("labels.events.duration").data(), &event.duration, 0.f, 0.f, "%.2f");
-                        changed |= ImGui::InputFloat(i18n::get("labels.events.easing").data(), &event.easing, 0.f, 0.f, "%.2f");
+                        changed |= ImGui::DragFloat(i18n::get("labels.events.delay").data(), &event.delay, acceleratedDragSpeed(0.01f), 0.f, 0.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                        changed |= ImGui::DragFloat(i18n::get("labels.events.duration").data(), &event.duration, acceleratedDragSpeed(0.01f), 0.f, 0.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                        changed |= ImGui::DragFloat(i18n::get("labels.events.easing").data(), &event.easing, acceleratedDragSpeed(0.01f), 0.f, 0.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
 
                         if (this->button(i18n::get_("labels.events.delete"), false)) {
                             toDeleteIndices.push_back(&event - &events[0]);
