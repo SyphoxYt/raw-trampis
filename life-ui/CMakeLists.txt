@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(RawTrampisLife VERSION 6.0.6 LANGUAGES CXX)
+project(RawTrampisLife VERSION 6.0.8 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -42,6 +42,7 @@ set_source_files_properties(
 qt_add_qml_module(RawTrampisLifeCore
     URI RawTrampis.Life
     VERSION 1.0
+    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/RawTrampis/Life"
     QML_FILES
         qml/main.qml
         qml/theme/LiquidTheme.qml

@@ -9,8 +9,10 @@
 #include <algorithm>
 #include <cctype>
 #include <array>
+#include <unordered_set>
 #include <cstdlib>
 #include <filesystem>
+#include <functional>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -97,11 +99,13 @@ struct MenuSettingsSource {
 };
 
 static std::vector<MenuSettingsSource> findMenuSettingsSources() {
-    static constexpr std::array<std::pair<std::string_view, std::string_view>, 4> menus = {{
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 6> menus = {{
         {"eclipse.eclipse-menu", "Eclipse Menu"},
         {"prevter.openhack", "OpenHack"},
         {"absolllute.megahack", "Mega Hack"},
-        {"hjfod.betteredit", "BetterEdit"}
+        {"hjfod.betteredit", "BetterEdit"},
+        {"thesillydoggo.qolmod", "QOLMod"},
+        {"alquerez.nova", "Nova"}
     }};
 
     std::vector<MenuSettingsSource> sources;
@@ -122,6 +126,28 @@ static std::vector<MenuSettingsSource> findMenuSettingsSources() {
             ec.clear();
             if (std::filesystem::is_regular_file(path, ec)) {
                 sources.push_back({std::string(displayName), path, false});
+                break;
+            }
+        }
+    }
+
+    // Cover newer and renamed Geode menus by inspecting installed metadata.
+    // A settings file must also exist, so unrelated similarly named mods are ignored.
+    for (auto* installed : geode::Loader::get()->getAllMods()) {
+        if (!installed || !installed->isLoaded()) continue;
+        auto id = std::string(installed->getID());
+        auto name = std::string(installed->getMetadata().getName());
+        auto identity = normalizeSearchText(id + " " + name);
+        if (identity.find("rawtrampis") != std::string::npos) continue;
+        if (identity.find("menu") == std::string::npos && identity.find("megahack") == std::string::npos &&
+            identity.find("openhack") == std::string::npos && identity.find("eclipse") == std::string::npos &&
+            identity.find("cheat") == std::string::npos) continue;
+        if (std::ranges::any_of(sources, [&](auto const& source) { return source.name == name; })) continue;
+        for (auto const* file : {"config.json", "settings.json"}) {
+            auto path = installed->getSaveDir() / file;
+            std::error_code ec;
+            if (std::filesystem::is_regular_file(path, ec)) {
+                sources.push_back({name.empty() ? id : name, path, false});
                 break;
             }
         }
@@ -151,18 +177,23 @@ static size_t importMenuSettings(MenuSettingsSource const& source) {
 
     if (!source.megaHack) {
         auto& current = config::getStorage();
-        for (auto const& entry : json) {
-            auto key = entry.getKey();
-            if (!key || !current.contains(*key) || current[*key].type() != entry.type()) continue;
-            current.set(*key, entry);
-            config::executeCallbacks(*key);
-            ++imported;
-        }
+        std::function<void(matjson::Value const&)> visit = [&](matjson::Value const& node) {
+            if (!node.isObject()) return;
+            for (auto const& entry : node) {
+                auto key = entry.getKey();
+                if (key && current.contains(*key) && current[*key].type() == entry.type()) {
+                    current.set(*key, entry);
+                    config::executeCallbacks(*key);
+                    ++imported;
+                } else if (entry.isObject()) visit(entry);
+            }
+        };
+        visit(json);
         return imported;
     }
 
-    // Mega Hack v9 stores typed settings in separate maps. Import the settings
-    // that have direct RawTrampis equivalents; unsupported settings are skipped.
+    // Mega Hack v9 separates its values by type and stores enabled features in
+    // the DEFAULT profile. Map only features with a clear RawTrampis equivalent.
     static constexpr std::array<std::pair<std::string_view, std::string_view>, 6> numericMap = {{
         {"DISPLAY/FPS/SPINNER", "global.fpsbypass"},
         {"DISPLAY/PHYSICS_BYPASS/SPINNER", "global.tpsbypass"},
@@ -171,13 +202,22 @@ static size_t importMenuSettings(MenuSettingsSource const& source) {
         {"STATUS/COSMETIC/SCALE", "labels.cheat-indicator.scale"},
         {"STATUS/COSMETIC/OPACITY", "labels.cheat-indicator.opacity"}
     }};
+    auto apply = [&](std::string_view target, matjson::Value value) {
+        auto& storage = config::getStorage();
+        if (!storage.contains(target)) return false;
+        auto key = std::string(target);
+        storage.set(key, std::move(value));
+        config::executeCallbacks(key);
+        ++imported;
+        return true;
+    };
+
     auto const& decimals = json["V_DECIMAL"];
-    if (!decimals.isObject()) return 0;
-    for (auto const& entry : decimals) {
+    if (decimals.isObject()) for (auto const& entry : decimals) {
         auto key = entry.getKey();
-        if (!key) continue;
+        if (!key || entry.type() != matjson::Type::Number) continue;
         auto mapped = std::find_if(numericMap.begin(), numericMap.end(), [&](auto const& item) { return item.first == *key; });
-        if (mapped == numericMap.end() || entry.type() != matjson::Type::Number) continue;
+        if (mapped == numericMap.end()) continue;
         auto value = entry.as<double>();
         if (value.isErr()) continue;
         auto number = std::clamp(value.unwrap(), 0.0, 100000.0);
@@ -185,15 +225,57 @@ static size_t importMenuSettings(MenuSettingsSource const& source) {
         else if (mapped->second == "level.autodeafen") number = std::clamp(number, 1.0, 99.0);
         else if (mapped->second == "labels.cheat-indicator.scale") number = std::clamp(number, 0.1, 2.0);
         else if (mapped->second == "labels.cheat-indicator.opacity") number = std::clamp(number, 0.0, 1.0);
-        config::getStorage().set(mapped->second, number);
-        config::executeCallbacks(mapped->second);
-        ++imported;
+        apply(mapped->second, matjson::Value(number));
+    }
+
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 16> profileMap = {{
+        {"COSMETIC/HACK_NO_END_SHAKE", "level.noendshake"},
+        {"COSMETIC/HACK_WAVE_TRAIL_ON_DEATH", "player.wavetrailondeath"},
+        {"COSMETIC/HACK_NO_WAVE_TRAIL_BEHIND", "player.nowavetrailbehind"},
+        {"BYPASS/HACK_UNLOCK_ICONS", "bypass.unlockicons"},
+        {"BYPASS/HACK_UNLOCK_SHOPS", "bypass.unlockshops"},
+        {"BYPASS/HACK_UNLOCK_VAULTS", "bypass.unlockvaults"},
+        {"COSMETIC/HACK_NO_DEATH_EFFECT", "player.nodeatheffect"},
+        {"COSMETIC/HACK_NO_PULSE", "level.nopulse"},
+        {"COSMETIC/HACK_NO_SHAKE", "level.noshake"},
+        {"COSMETIC/HACK_SOLID_WAVE_TRAIL", "player.solidwavetrail"},
+        {"DISPLAY/HACK_FRAME_EXTRAPOLATION", "global.frame-extrapolation"},
+        {"LEVEL/SMART_STARTPOS/HACK_SMART_STARTPOS", "level.smartstartpos"},
+        {"LEVEL/RANDOM_SEED/DROPDOWN/HACK_LOCK_VARIANCE", "level.randomseed.constantseed"},
+        {"LEVEL/SHOW_HITBOXES_ON_DEATH/HACK_SHOW_HITBOXES_ON_DEATH", "level.showhitboxes.ondeath"},
+        {"LEVEL/STARTPOS_SWITCHER/HACK_STARTPOS_SWITCHER", "level.startpos_switcher"},
+        {"UNIVERSAL/HACK_FAST_CHESTS", "bypass.fastchests"}
+    }};
+    auto const& profile = json["PROFILES"]["DEFAULT"];
+    std::unordered_set<std::string> enabled;
+    if (profile.isArray()) for (auto const& value : profile) {
+        auto path = value.asString();
+        if (path.isOk()) enabled.emplace(path.unwrap());
+    }
+    for (auto const& [path, target] : profileMap) {
+        if (!enabled.contains(std::string(path))) continue;
+        if (target == "level.randomseed.constantseed") apply("level.randomseed", matjson::Value(true));
+        apply(target, matjson::Value(true));
+    }
+
+    // Import explicit boolean options when the local config has the same key.
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 3> booleanMap = {{
+        {"LEVEL/NOCLIP/DROPDOWN/PLAYER_1", "player.noclip.p1"},
+        {"LEVEL/NOCLIP/DROPDOWN/PLAYER_2", "player.noclip.p2"},
+        {"LEVEL/NOCLIP/DROPDOWN/TINT/CHECKBOX", "player.noclip.tint"}
+    }};
+    auto const& booleans = json["V_BOOL"];
+    if (booleans.isObject()) for (auto const& entry : booleans) {
+        auto key = entry.getKey();
+        if (!key || entry.type() != matjson::Type::Bool) continue;
+        auto mapped = std::find_if(booleanMap.begin(), booleanMap.end(), [&](auto const& item) { return item.first == *key; });
+        if (mapped != booleanMap.end()) apply(mapped->second, entry);
     }
     return imported;
 }
 
 static void promptForMenuSettingsImport() {
-    constexpr std::string_view marker = "migration.settings-import-v6.0.6";
+    constexpr std::string_view marker = "migration.settings-import-v6.0.7";
     if (config::get<bool>(marker, false) || s_settingsImportPromptQueued) return;
 
     auto sources = findMenuSettingsSources();
@@ -211,9 +293,8 @@ static void promptForMenuSettingsImport() {
     }
 
     auto popup = geode::PopupManager::get().quickPopup(
-        "Mod Menu Settings Found",
-        fmt::format("{} {} found. Copy compatible settings into RawTrampis? Your current settings will only be replaced when a compatible value is available.",
-            names, sources.size() == 1 ? "was" : "were"),
+        "Import Settings",
+        fmt::format("Detected {}. RawTrampis will copy matching settings, including supported Mega Hack profile toggles and values. Other menu settings are matched against compatible RawTrampis options. Only matched settings will change.", names),
         "Skip", "Copy Settings",
         [sources = std::move(sources)](auto*, bool copySettings) {
             if (copySettings) {
@@ -222,7 +303,7 @@ static void promptForMenuSettingsImport() {
                 geode::log::info("Imported {} compatible settings from detected mod menus", total);
                 geode::Notification::create(fmt::format("Imported {} compatible settings", total), geode::NotificationIcon::Info)->show();
             }
-            config::set("migration.settings-import-v6.0.6", true);
+            config::set("migration.settings-import-v6.0.7", true);
             config::save();
         }
     );

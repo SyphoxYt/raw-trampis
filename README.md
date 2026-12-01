@@ -1,10 +1,25 @@
-﻿# RawTrampis Pro v6.0.6
+# RawTrampis Pro v6.0.8
 
-RawTrampis Pro is Trampis’s Geometry Dash 2.2081 / Geode 5.11.2 practice, gameplay, career-tracking, and interface toolkit. Now featuring **RAWTRAMPIS LIFE (`Ctrl+N`)** running **directly inside Geometry Dash** via **Qt 6 + QML iOS 27 Liquid Glass** (draggable, resizable, minimizable in-game panel, 7 complete themes with live previews, Insights analytics, RawTrampis Vault with `Secret` tier collectibles, and snapshot backups) — alongside the **MegaHack v9 Purple** theme, minimalist geometric logo, expanded Bypass/Creator/Level/Player/Global/Shortcut tools, native pause-menu Icon Kit, Noclip run details & death map, Pitch Shift **Remove Song Reverb**, Frame Extrapolation, and automatic GitHub update checks.
+RawTrampis Pro is Trampis’s Geometry Dash 2.2081 / Geode 5.11.2 practice, gameplay, career-tracking, and interface toolkit. It includes **stretched-resolution modes** (Default, 1720×1080, 1440×1080, and 1080×1080) that fill the window without black bars, with separate menu-text and gameplay-text stretch controls. It also includes **RAWTRAMPIS LIFE (`Ctrl+N`)**, running in-game through **Qt 6.8.3 + QML** with a Liquid Glass style, draggable and resizable panel, seven themes, Insights, Vault collectibles, and backups. Other features include the **MegaHack v9 Purple** theme, Bypass/Creator/Level/Player/Global/Shortcut tools, pause-menu Icon Kit, Noclip run details and Death Map, Pitch Shift reverb controls, Frame Extrapolation, and automatic update checks.
+
+## v6.0.8 changes
+
+- **Stretched resolution:** choose Default, 1720×1080, 1440×1080, or 1080×1080 from Interface settings. Stretched modes use Exact Fit to fill the game window without letterbox bars.
+- **Text controls:** choose whether menu labels and in-level labels stretch horizontally with the rest of the game. Turn either option off to keep that text’s proportions.
+- **Release maintenance:** refreshed the release metadata and publisher checks for v6.0.8, and reviewed the resolution, text rendering, RAWTRAMPIS LIFE, settings import, and release paths.
+
+## Previous release highlights (v6.0.7)
+
+- **Settings import:** detects Mega Hack, Eclipse Menu, OpenHack, BetterEdit, QOLMod, Nova, and other installed Geode menus when a readable settings file is available. The first-launch prompt names detected menus. Mega Hack v9 imports supported active-profile toggles and compatible numeric settings; Geode config matching also searches nested settings objects.
+- **RAWTRAMPIS LIFE:** Escape and X close the panel. X is ignored when a text field is focused.
+- **FPS/TPS controls:** display whole-number values, such as `320 FPS` and `320 TPS`.
+- **Frame Extrapolation:** visual remainder tracking follows the capped time-warp step used by TPS Bypass and clears stale extrapolation state when disabled.
+
+The prompt is shown once per installed version when a compatible source is found. If no settings source is available, RawTrampis retries the check on a later menu entry.
 
 ## Open and arrange the menu
 
-On first launch after v6.0.6 is installed, RawTrampis checks for compatible settings from Mega Hack, Eclipse Menu, OpenHack, and BetterEdit. If it finds one, it asks before copying. Geode menu settings transfer matching options; Mega Hack v9 transfers supported shared numeric options. The prompt is queued by Geode and appears after scene transitions and other dialogs finish.
+On first launch when a compatible settings source is present, RawTrampis checks known menus (including Mega Hack, Eclipse Menu, OpenHack, BetterEdit, QOLMod, and Nova) and other installed Geode menus with readable settings files. The prompt names detected menus and asks before copying. Compatible Geode config keys are matched recursively; Mega Hack v9 imports supported numeric settings and enabled features from its active profile. Unsupported options are skipped.
 
 Press **Tab** to open or close the menu; change the shortcut in **Keybinds**. In the tabbed layout, drag a panel by its title bar to move it. The new position is saved when the drag ends and restored after theme or font refreshes and at the next launch. RawTrampis Life also remembers its position and size after closing and across game launches. Panels have independent scroll areas. Use each supported feature’s settings arrow for its detailed options.
 

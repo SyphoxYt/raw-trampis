@@ -1,6 +1,44 @@
 # RawTrampis Pro — Release History
 
-This changelog records the project’s user-visible changes from v1.0.0 through v6.0.6. Changes are grouped by category for quick scanning.
+This changelog records the project’s user-visible changes from v1.0.0 through v6.0.8. Changes are grouped by category for quick scanning.
+
+## v6.0.8 — Stretched Resolution and Text Controls
+
+### Added
+- Added Interface resolution modes: Default, 1720×1080, 1440×1080, and 1080×1080.
+- Stretched modes use Cocos2d Exact Fit to map the full design frame to the full window, so they do not add letterbox bars.
+- Added separate Stretch Menu Text and Stretch In-Game Text settings. When either is disabled, matching BMFont, TTF, and Atlas labels are horizontally compensated to preserve their proportions while gameplay and other UI remain stretched.
+- Added descriptions and English strings for all three settings.
+
+### Fixed
+- Restoring Default reinstates the original design resolution and policy. It preserves the captured scaling factors for the original window size and recalculates them if the window was resized.
+- Text scaling is limited to the requested label classes, caches the two text settings to keep per-label rendering light, and restores each label’s original horizontal scale after drawing.
+- Matched the Qt Life QML module output directory to its module URI so Qt’s generated type information and QML tooling resolve from the correct path.
+
+### Updated
+- Bumped the mod, Qt Life runtime, descriptions, README, About page, changelog, translations, and publisher to v6.0.8.
+- Reviewed resolution changes, text hooks, settings persistence, Life viewport handling, and release packaging for integration issues.
+
+---
+
+## v6.0.7 — Broader Settings Import and Life Keyboard Controls
+
+### Added
+- Expanded first-launch menu detection to include QOLMod and Nova, plus metadata-based discovery of other installed Geode menus. A candidate is only included when it has a readable settings file.
+- Mega Hack v9 import now reads enabled features from the active `DEFAULT` profile as well as compatible numeric options. Supported profile features include Frame Extrapolation, Smart StartPos, Random Seed lock, StartPos Switcher, hitboxes, wave-trail options, unlock bypasses, and Fast Chests.
+- Nested Geode settings objects are searched recursively for keys that match RawTrampis settings, allowing compatible options to import even when the source groups its configuration.
+- The import prompt now names the detected menus and explains that compatible values and profile toggles will be copied. Copy and Skip remain explicit choices.
+
+### Fixed
+- RAWTRAMPIS LIFE now receives Escape input from the game and closes with Escape or X. X remains available while the panel is open and is ignored when a text input has focus.
+- FPS and TPS bypass controls now show whole-number labels (for example, `320 FPS`) instead of unnecessary decimal places.
+- Frame Extrapolation now uses the same capped time-warp step size as TPS Bypass, keeping its render remainder synchronized with the physics tick calculation.
+
+### Updated
+- Bumped mod metadata, Qt Life runtime labels, README, About page, translations, and publisher version checks to v6.0.7.
+- Added a fresh v6.0.7 settings-import marker so existing installations receive the expanded import prompt once.
+
+---
 
 ## v6.0.6 — Reliable Settings Import and Accelerated Numeric Controls
 

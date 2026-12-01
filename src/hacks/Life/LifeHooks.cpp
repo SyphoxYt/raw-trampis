@@ -257,6 +257,7 @@ namespace eclipse::life {
             struct KeyMapEntry { ImGuiKey ik; int qtKey; };
             static constexpr KeyMapEntry keys[] = {
                 { ImGuiKey_Backspace, 0x01000003 },
+                { ImGuiKey_Escape,    0x01000000 },
                 { ImGuiKey_Delete,    0x01000007 },
                 { ImGuiKey_Enter,     0x01000004 },
                 { ImGuiKey_LeftArrow, 0x01000012 },

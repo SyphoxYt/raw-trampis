@@ -10,7 +10,7 @@ Item {
     focus: true
 
     Keys.onPressed: function(ev) {
-        if (ev.key === Qt.Key_Escape && LifeBackend.panelVisible) {
+        if ((ev.key === Qt.Key_Escape || ev.key === Qt.Key_X) && LifeBackend.panelVisible) {
             if (badgeModal.isOpen) badgeModal.close()
             else root.closeDashboard()
             ev.accepted = true

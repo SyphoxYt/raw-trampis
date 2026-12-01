@@ -49,7 +49,7 @@ namespace eclipse::hacks::Global {
             #endif
 
             auto tab = gui::MenuTab::find("tab.global");
-            tab->addFloatToggle("global.fpsbypass", "global.fpsbypass", MIN_FPS, MAX_FPS, "%.2f FPS")
+            tab->addFloatToggle("global.fpsbypass", "global.fpsbypass", MIN_FPS, MAX_FPS, "%.0f FPS")
                ->handleKeybinds()
                ->toggleCallback([GEODE_MACOS(sdl)] {
                    if (config::get<bool>("global.fpsbypass.toggle", false)) {

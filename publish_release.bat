@@ -1,4 +1,4 @@
-﻿@echo off
+@echo off
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
@@ -14,24 +14,38 @@ if not exist "rawtrampis.mod.geode" (
     exit /b 1
 )
 
-for /f "usebackq delims=" %%v in (`powershell -NoProfile -Command "(Get-Content mod.json -Raw | ConvertFrom-Json).version"`) do set "VERSION=%%v"
+rem Read the root metadata version directly. This avoids PowerShell JSON output
+rem formatting/encoding differences inside FOR /F command substitution.
+set "VERSION="
+for /f "tokens=2 delims=:, " %%v in ('findstr /c:"version" mod.json') do if not defined VERSION set "VERSION=%%~v"
 if "%VERSION%"=="" (
     echo [ERROR] Could not read version from mod.json.
     pause
     exit /b 1
 )
-if /I not "%VERSION%"=="v6.0.6" (
-    echo [ERROR] This publisher is prepared for v6.0.6, but mod.json says %VERSION%.
+if /I not "%VERSION%"=="v6.0.8" (
+    echo [ERROR] This publisher is prepared for v6.0.8, but mod.json says %VERSION%.
     pause
     exit /b 1
 )
 
-powershell -NoProfile -Command "Add-Type -AssemblyName System.IO.Compression.FileSystem; $z = [IO.Compression.ZipFile]::OpenRead('rawtrampis.mod.geode'); try { $entry = $z.GetEntry('mod.json'); if (-not $entry) { throw 'Package has no root mod.json' }; $reader = [IO.StreamReader]::new($entry.Open()); try { $packageVersion = ($reader.ReadToEnd() | ConvertFrom-Json).version } finally { $reader.Dispose() }; if ($packageVersion -ne '%VERSION%') { throw ('Package version ' + $packageVersion + ' does not match mod.json version %VERSION%') } } finally { $z.Dispose() }"
-if errorlevel 1 (
-    echo [ERROR] The .geode package does not match mod.json. Run build.ps1 before publishing.
+rem Read the version from the package's root mod.json with Windows tar.
+rem This keeps the check independent of PowerShell JSON/ZIP behavior.
+set "PACKAGE_VERSION="
+for /f "tokens=2 delims=:, " %%v in ('tar -xOf "rawtrampis.mod.geode" mod.json ^| findstr /c:"version"') do if not defined PACKAGE_VERSION set "PACKAGE_VERSION=%%~v"
+if "%PACKAGE_VERSION%"=="" (
+    echo [ERROR] Could not read the root mod.json from rawtrampis.mod.geode.
+    echo Rebuild the package with build.ps1, then try again.
     pause
     exit /b 1
 )
+if /I not "%PACKAGE_VERSION%"=="%VERSION%" (
+    echo [ERROR] Package version %PACKAGE_VERSION% does not match mod.json version %VERSION%.
+    echo Rebuild rawtrampis.mod.geode with build.ps1, then try again.
+    pause
+    exit /b 1
+)
+echo Package version matches mod.json: %PACKAGE_VERSION%
 echo Detected version from mod.json: %VERSION%
 echo Package: rawtrampis.mod.geode
 echo.
@@ -56,14 +70,32 @@ if errorlevel 1 (
 )
 
 echo.
-echo [1/4] Updating README.md version header and extracting changelog...
-powershell -NoProfile -Command "$ver = '%VERSION%'; if (Test-Path 'README.md') { $readme = Get-Content 'README.md' -Raw -Encoding UTF8; $readme = $readme -replace '^# RawTrampis Pro v[0-9]+\.[0-9]+\.[0-9]+', ('# RawTrampis Pro ' + $ver); Set-Content 'README.md' -Value $readme -NoNewline -Encoding UTF8 }; $cl = Get-Content 'changelog.md' -Raw -Encoding UTF8; $m = [regex]::Match($cl, '(?s)(## ' + [regex]::Escape($ver) + '.*?)(?=\r?\n---|\z)'); if ($m.Success) { $notes = $m.Groups[1].Value -replace '<c-[0-9a-fA-F]+>', '' -replace '</c>', ''; Set-Content 'release_notes.tmp' -Value $notes.Trim() -Encoding UTF8 } else { throw ('No changelog section found for ' + $ver) }"
-if errorlevel 1 (
-    echo [ERROR] Could not prepare v6.0.6 release notes.
+echo [1/4] Checking release docs and preparing the detailed changelog...
+findstr /x /c:"# RawTrampis Pro %VERSION%" README.md >nul
+if errorlevel 1 goto release_docs_failed
+findstr /x /c:"# RawTrampis Pro %VERSION%" about.md >nul
+if errorlevel 1 goto release_docs_failed
+findstr /c:"description" mod.json | findstr /c:"%VERSION%" >nul
+if errorlevel 1 goto release_docs_failed
+findstr /b /c:"## %VERSION%" changelog.md >nul
+if errorlevel 1 goto release_docs_failed
+if not exist "release_notes_v6.0.8.md" goto release_docs_failed
+findstr /b /c:"## %VERSION%" release_notes_v6.0.8.md >nul
+if errorlevel 1 goto release_docs_failed
+tar -xOf "rawtrampis.mod.geode" mod.json | findstr /c:"description" | findstr /c:"%VERSION%" >nul
+if errorlevel 1 goto release_docs_failed
+copy /y "release_notes_v6.0.8.md" "release_notes.tmp" >nul
+if errorlevel 1 goto release_docs_failed
+goto release_docs_ready
+
+:release_docs_failed
+    echo [ERROR] README, About, description, changelog, or release notes do not match %VERSION%.
+    echo Update the v6.0.8 release files and try again.
     del /q release_notes.tmp >nul 2>&1
     pause
     exit /b 1
-)
+
+:release_docs_ready
 
 echo.
 echo Release %VERSION% will commit tracked changes, push to GitHub, and create or update the GitHub release.
@@ -79,6 +111,8 @@ if errorlevel 2 (
 echo.
 echo [2/4] Committing and pushing tracked changes to GitHub...
 git add -u
+git add -- src/hacks/Global/StretchResolution.cpp
+git add -- release_notes_v6.0.8.md
 git diff --cached --quiet
 if errorlevel 1 (
     git commit -m "Release %VERSION%"

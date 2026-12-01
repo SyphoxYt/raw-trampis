@@ -409,6 +409,8 @@ extern "C" __declspec(dllexport) void life_core_send_wheel(float x, float y, flo
     g_state->renderDirty = true;
 }
 
+extern "C" __declspec(dllexport) bool life_core_is_text_input_focused();
+
 extern "C" __declspec(dllexport) void life_core_send_key(int qtKey, bool down, int mods, const wchar_t* text) {
     if (!g_state || !g_state->quickWindow) return;
     QString qtxt = (text && *text) ? QString::fromWCharArray(text) : QString();
@@ -420,8 +422,10 @@ extern "C" __declspec(dllexport) void life_core_send_key(int qtKey, bool down, i
     );
     ev.setAccepted(false);
     QCoreApplication::sendEvent(g_state->quickWindow.get(), &ev);
-    if (qtKey == Qt::Key_Escape && down && !ev.isAccepted() && g_state->backend && g_state->backend->panelVisible()) {
-        emit g_state->backend->closeRequested();
+    if (down && g_state->backend && g_state->backend->panelVisible()) {
+        bool escape = qtKey == Qt::Key_Escape && !ev.isAccepted();
+        bool closeKey = qtKey == Qt::Key_X && !life_core_is_text_input_focused();
+        if (escape || closeKey) emit g_state->backend->closeRequested();
     }
     g_state->renderDirty = true;
 }

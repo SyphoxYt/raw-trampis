@@ -6,7 +6,7 @@
     "android": "2.2081",
     "ios": "2.2081"
   },
-  "version": "v6.0.6",
+  "version": "v6.0.8",
   "id": "rawtrampis.mod",
   "name": "RawTrampis",
   "links": {
@@ -27,7 +27,7 @@
   "developers": [
     "Trampis"
   ],
-  "description": "RawTrampis Pro v6.0.6 is Trampis’ customizable Geometry Dash practice, gameplay, and personal life-tracking toolkit. Import/export compatible settings from the RawTrampis tab, or copy supported settings from detected menus on first launch through Geode’s queued popup system. Includes RAWTRAMPIS LIFE (Ctrl+N) in-game via Qt 6 + QML Liquid Glass with 7 themes, Insights, Vault, career history and backups; Auto Deafen chords recorded with up to five keys; MegaHack v9 Purple theme; Bypass/Creator/Level/Player/Global/Utility tools; audio controls, Noclip Death Map, Pause Menu Icon Kit, and automatic updates.",
+  "description": "RawTrampis Pro v6.0.8 adds stretched-resolution modes for Default, 1720x1080, 1440x1080, and 1080x1080. Exact Fit fills the game window without black bars, with separate controls for stretching menu text and in-level text. Also includes broader settings import from Mega Hack and compatible Geode menus, the Qt 6.8.3 QML RAWTRAMPIS LIFE panel with seven themes, five-key Auto Deafen chords, MegaHack v9 Purple theme, gameplay, creator, audio, bypass and utility features, and automatic updates.",
   "early-load": true,
   "resources": {
     "files": [

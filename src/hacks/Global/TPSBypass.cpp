@@ -192,7 +192,7 @@ namespace eclipse::hacks::Global {
             #endif
 
             auto tab = gui::MenuTab::find("tab.global");
-            tab->addFloatToggle("global.tpsbypass", MIN_TPS, MAX_TPS, "%.2f TPS")
+            tab->addFloatToggle("global.tpsbypass", MIN_TPS, MAX_TPS, "%.0f TPS")
                ->setDescription()
                ->handleKeybinds()
                ->toggleCallback([]() {

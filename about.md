@@ -1,11 +1,25 @@
-# RawTrampis Pro v6.0.6
+# RawTrampis Pro v6.0.8
 
 RawTrampis Pro is Trampis’s customizable Geometry Dash 2.2081 / Geode 5.11.2 toolkit combining practice, gameplay, audio, creator, and personal **RAWTRAMPIS LIFE** career tracking in one mod.
 
-On first launch after v6.0.6, RawTrampis checks for settings from Mega Hack, Eclipse Menu, OpenHack, and BetterEdit. When a supported menu is present, Geode queues a prompt and displays it after startup transitions and other dialogs finish. You can choose whether to copy compatible settings. Existing RawTrampis choices are preserved unless the importer finds a matching setting. Mega Hack v9 transfers supported shared options only. Settings can also be imported or exported from the RawTrampis menu tab. Numeric controls accelerate with faster horizontal drags; Ctrl-click keeps exact text entry available.
+## v6.0.8
+
+- Added four resolution choices to Interface settings: Default, 1720×1080, 1440×1080, and 1080×1080. The three stretched modes use Exact Fit so the image fills the window without black bars.
+- Added independent controls for stretching menu text and in-level text. Disable either option to preserve the proportions of that text while the rest of the frame is stretched.
+- Versioned the main mod and Qt Life runtime to v6.0.8; refreshed the release documentation and publisher checks.
+
+## Previous release: v6.0.7
+
+- Broader first-launch settings detection for Mega Hack, Eclipse Menu, OpenHack, BetterEdit, QOLMod, Nova, and compatible installed Geode menus. The queued prompt identifies the detected source, and the check retries on a later menu entry if no compatible source file is present.
+- Mega Hack v9 imports supported enabled features from its active profile along with compatible numeric and boolean options. Geode menu configuration is matched recursively by setting key; unmatched settings are left alone.
+- RAWTRAMPIS LIFE accepts Escape and X to close, with X ignored while a text field is active.
+- FPS/TPS controls show integer labels. Frame Extrapolation follows the TPS Bypass capped time-warp step and clears its saved visual state when switched off.
+- Updated package, Life runtime, descriptions, translations, documentation, and release publisher to v6.0.7.
+
+On first launch when a compatible settings source is present, RawTrampis checks known menus and other installed Geode menus with readable settings files. The queued prompt names detected menus and asks whether to copy compatible settings. Geode settings are matched recursively; Mega Hack v9 imports supported numeric values and enabled features from its active profile. Unsupported options are skipped. Settings can also be imported or exported from the RawTrampis menu tab. Numeric controls accelerate with faster horizontal drags; Ctrl-click keeps exact text entry available.
 
 ## RAWTRAMPIS LIFE (`Ctrl+N`)
-Press **Ctrl+N** anywhere inside Geometry Dash to toggle **RAWTRAMPIS LIFE** — rendered directly **in-game** via **Qt 6 + QML** in an **iOS 27 Liquid Glass** floating panel (draggable, 8-way resizable, minimizable, and closed with `Esc` or `Ctrl+N` with no separate window):
+Press **Ctrl+N** anywhere inside Geometry Dash to toggle **RAWTRAMPIS LIFE** — rendered directly **in-game** via **Qt 6 + QML** in a Liquid Glass floating panel (draggable, 8-way resizable, minimizable, and closed with `Esc`, `X`, or `Ctrl+N` with no separate window):
 - **7 Full Themes & Customizer:** `Liquid Glass`, `Midnight`, `Arctic`, `Obsidian`, `Aurora`, `Neon`, and `Minimal` with live theme previews, custom accent color, glass opacity, background intensity, blur intensity, animation intensity, and corner radius.
 - **Insights & Selective Graphs:** Weekly comparisons, Normal vs Practice balance, weekday rhythm charts, top level breakdowns, and habit analytics derived strictly from real tracked runs.
 - **RawTrampis Vault:** Unified achievement & collectible archive across 7 rarities (`Common` through `Mythic` + `Secret`), custom vector artwork, unlock reveal animations, and pin-to-overview showcase.

@@ -29,6 +29,22 @@ namespace eclipse::hacks::Global {
             if (!geode::Loader::get()->isPatchless()) {
                 hack::setupTogglesAll("global.frame-extrapolation", self.m_hooks);
             }
+            config::addDelegate("global.frame-extrapolation", [] {
+                if (config::get<bool>("global.frame-extrapolation", false)) return;
+                auto* playLayer = utils::get<PlayLayer>();
+                if (!playLayer) return;
+                auto* hook = reinterpret_cast<FrameExtrapolationGJBGLHook*>(playLayer);
+                auto fields = hook->m_fields.self();
+                if (fields->m_extrapolated) {
+                    if (hook->m_player1) hook->m_player1->setPosition(fields->m_p1TruePos);
+                    if (hook->m_player2) hook->m_player2->setPosition(fields->m_p2TruePos);
+                }
+                fields->m_extrapolated = false;
+                fields->m_hasPrev = false;
+                fields->m_accum = 0.0;
+                fields->m_p1StepVel = cocos2d::CCPoint{0.f, 0.f};
+                fields->m_p2StepVel = cocos2d::CCPoint{0.f, 0.f};
+            });
             if (auto hook = self.getHook("GJBaseGameLayer::update")) {
                 hook.unwrap()->setPriority(-20);
             }
@@ -78,7 +94,9 @@ namespace eclipse::hacks::Global {
                 : 240.0;
             if (tps <= 0.0) tps = 240.0;
 
-            auto timeWarp = m_gameState.m_timeWarp;
+            // TPS Bypass caps time warp at 1.0 when deriving its physics step.
+            // Use the identical step size so the visual remainder stays in phase.
+            auto timeWarp = std::min(m_gameState.m_timeWarp, 1.f);
             if (!std::isfinite(timeWarp) || timeWarp <= 0.f) {
                 fields->m_hasPrev = false;
                 fields->m_accum = 0.0;
