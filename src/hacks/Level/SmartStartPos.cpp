@@ -41,8 +41,11 @@ namespace eclipse::hacks::Level {
         }
 
         void setupStartPos(StartPosObject* startPos) {
+            auto* playLayer = utils::get<PlayLayer>();
+            if (!playLayer || !startPos || !startPos->m_startSettings) return;
             LevelSettingsObject* startPosSettings = startPos->m_startSettings;
-            LevelSettingsObject* levelSettings = utils::get<PlayLayer>()->m_levelSettings;
+            LevelSettingsObject* levelSettings = playLayer->m_levelSettings;
+            if (!levelSettings) return;
 
             startPosSettings->m_startDual = levelSettings->m_startDual;
             startPosSettings->m_startMode = levelSettings->m_startMode;
@@ -106,7 +109,6 @@ namespace eclipse::hacks::Level {
             auto fields = m_fields.self();
             fields->m_dualPortals.clear();
             fields->m_gamemodePortals.clear();
-            fields->m_miniPortals.clear();
             fields->m_miniPortals.clear();
             fields->m_speedChanges.clear();
             fields->m_mirrorPortals.clear();

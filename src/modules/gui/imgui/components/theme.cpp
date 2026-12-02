@@ -220,7 +220,7 @@ namespace eclipse::gui::imgui {
     }
 
     bool Theme::beginWindow(std::string const& title) const {
-        ImGuiWindowFlags flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoScrollbar;
+        ImGuiWindowFlags flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize;
         auto tm = ThemeManager::get();
         ImGui::PushStyleColor(ImGuiCol_Text, static_cast<ImVec4>(tm->getTitleForegroundColor()));
         ImGui::PushFont(ImGuiRenderer::get()->getFontManager().getFont().get());
@@ -799,7 +799,7 @@ namespace eclipse::gui::imgui {
             }
 
             auto labelScale = settings->scale;
-            if (ImGui::DragFloat(i18n::get("labels.scale").data(), &labelScale, acceleratedDragSpeed(0.01f), 0.f, 0.f, "%.2f", ImGuiSliderFlags_AlwaysClamp)) {
+            if (ImGui::DragFloat(i18n::get("labels.scale").data(), &labelScale, acceleratedDragSpeed(0.01f), 0.f, 10.f, "%.2f", ImGuiSliderFlags_AlwaysClamp)) {
                 settings->scale = std::clamp(labelScale, 0.0f, 10.0f);
                 labelSettings->triggerEditCallback();
             }
@@ -836,7 +836,7 @@ namespace eclipse::gui::imgui {
 
             if (absolute) {
                 auto offset = settings->offset;
-                if (ImGui::DragFloat2(i18n::get("labels.offset").data(), reinterpret_cast<float*>(&offset), acceleratedDragSpeed(0.01f), 0.f, 0.f, "%.2f", ImGuiSliderFlags_AlwaysClamp)) {
+                if (ImGui::DragFloat2(i18n::get("labels.offset").data(), reinterpret_cast<float*>(&offset), acceleratedDragSpeed(0.01f), -10000.f, 10000.f, "%.2f", ImGuiSliderFlags_AlwaysClamp)) {
                     settings->offset = offset;
                     labelSettings->triggerEditCallback();
                 }
@@ -873,7 +873,7 @@ namespace eclipse::gui::imgui {
                                 changed = true;
                             }
                             if (hasScale) {
-                                changed |= ImGui::DragFloat(i18n::get("labels.scale").data(), &event.scale.value(), acceleratedDragSpeed(0.01f), 0.f, 0.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                                changed |= ImGui::DragFloat(i18n::get("labels.scale").data(), &event.scale.value(), acceleratedDragSpeed(0.01f), 0.f, 10.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
                             }
                         }
 
@@ -917,9 +917,9 @@ namespace eclipse::gui::imgui {
                             }
                         }
 
-                        changed |= ImGui::DragFloat(i18n::get("labels.events.delay").data(), &event.delay, acceleratedDragSpeed(0.01f), 0.f, 0.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-                        changed |= ImGui::DragFloat(i18n::get("labels.events.duration").data(), &event.duration, acceleratedDragSpeed(0.01f), 0.f, 0.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-                        changed |= ImGui::DragFloat(i18n::get("labels.events.easing").data(), &event.easing, acceleratedDragSpeed(0.01f), 0.f, 0.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                        changed |= ImGui::DragFloat(i18n::get("labels.events.delay").data(), &event.delay, acceleratedDragSpeed(0.01f), 0.f, 3600.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                        changed |= ImGui::DragFloat(i18n::get("labels.events.duration").data(), &event.duration, acceleratedDragSpeed(0.01f), 0.f, 3600.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                        changed |= ImGui::DragFloat(i18n::get("labels.events.easing").data(), &event.easing, acceleratedDragSpeed(0.01f), 0.f, 3600.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
 
                         if (this->button(i18n::get_("labels.events.delete"), false)) {
                             toDeleteIndices.push_back(&event - &events[0]);

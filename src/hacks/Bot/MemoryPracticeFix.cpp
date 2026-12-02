@@ -14,6 +14,8 @@ using namespace geode::prelude;
 
 namespace eclipse::hacks::Bot {
 
+static bool safeCopyMemory(void* destination, void const* source, size_t size);
+
 static size_t getWriteSizeFromRIP(uint64_t rip, const CONTEXT* ctx) {
     uint8_t buffer[16];
     memcpy(buffer, (const void*)rip, sizeof(buffer));
@@ -249,9 +251,7 @@ public:
                     continue;
                 }
 
-                __try {
-                    memcpy((void*)entry.addr, entry.data.data(), entry.data.size());
-                } __except (EXCEPTION_EXECUTE_HANDLER) {
+                if (!safeCopyMemory(reinterpret_cast<void*>(entry.addr), entry.data.data(), entry.data.size())) {
                     geode::log::error("Exception during memcpy when restoring addr {} (frame {})", (void*)entry.addr, entry.frame);
                 }
             }
@@ -307,6 +307,15 @@ static size_t s_currentFrame = 0;
 static MemoryTracker s_memoryTracker;
 static PVOID s_writeHandler = nullptr, s_stepHandler = nullptr;
 
+static bool safeCopyMemory(void* destination, void const* source, size_t size) {
+    __try {
+        memcpy(destination, source, size);
+        return true;
+    } __except(EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
 LONG CALLBACK writeWatchHandler(PEXCEPTION_POINTERS info) {
     if (!s_memoryTracker.isCaptureEnabled())
         return EXCEPTION_CONTINUE_SEARCH;
@@ -329,9 +338,7 @@ LONG CALLBACK writeWatchHandler(PEXCEPTION_POINTERS info) {
         size_t maxReadable = s_memoryTracker.getPageSize() - (faultAddr & (s_memoryTracker.getPageSize() - 1));
         size_t toRead = std::min(size, maxReadable);
 
-        __try {
-            memcpy(before.data(), (void*)faultAddr, toRead);
-        } __except(EXCEPTION_EXECUTE_HANDLER) {
+        if (!safeCopyMemory(before.data(), reinterpret_cast<void const*>(faultAddr), toRead)) {
             return EXCEPTION_CONTINUE_SEARCH;
         }
 

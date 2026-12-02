@@ -362,6 +362,7 @@ namespace eclipse::hacks::Labels {
             config::setIfEmpty("labels.cheat-indicator.endscreen", true);
             config::setIfEmpty("labels.cheat-indicator.scale", 1.0f);
             config::setIfEmpty("labels.cheat-indicator.opacity", 0.35f);
+            config::setIfEmpty("labels.cheat-indicator.ruleset", 0);
 
             s_labels = config::get<std::vector<labels::LabelSettings>>("labels", DEFAULT_LABELS);
 
@@ -382,6 +383,10 @@ namespace eclipse::hacks::Labels {
                           ->setDescription();
                    options->addToggle("labels.cheat-indicator.only-cheating")
                           ->setDescription();
+                   options->addCombo("labels.cheat-indicator.ruleset", {
+                              i18n::get_("labels.cheat-indicator.ruleset.all"),
+                              i18n::get_("labels.cheat-indicator.ruleset.pointercrate")
+                          }, 0)->setDescription();
                    options->addInputFloat("labels.cheat-indicator.scale", 0.1f, 2.f, "%.1f")
                           ->setDescription()
                           ->callback([](float) { updateLabels(); });
@@ -624,6 +629,9 @@ namespace eclipse::hacks::Labels {
         {"Attempt", "Attempt {attempt}", false},
         {"Percentage", "{isPlatformer ? time : progress + '%'}", false},
         {"Level Time", "{time}", false},
+        {"Session Time", "{sessionTime}", false},
+        {"Jumps", "Jumps: {jumps}", false},
+        {"Replay State", "Replay: {replayState} ({replayInputCount})", false},
         {"Best Run", "Best run: {runFrom}-{bestRun}%", false},
         {"Clock", "{clock}", false},
         {

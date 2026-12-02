@@ -1,6 +1,7 @@
 #include "variables.hpp"
 #include <utils.hpp>
 #include <modules/config/config.hpp>
+#include <modules/life/LifeTracker.hpp>
 #include <modules/utils/SingletonCache.hpp>
 
 #include <Geode/Loader.hpp>
@@ -631,6 +632,10 @@ namespace eclipse::labels {
         m_variables["levelLength"] = gameLayer->m_levelLength;
         m_variables["levelDuration"] = gameLayer->m_level->m_timestamp / 240.f;
         m_variables["time"] = utils::formatTime(gameLayer->m_gameState.m_levelTime);
+        m_variables["jumps"] = config::getTemp("currentRunJumps", int64_t{0});
+        auto sessionDuration = life::LifeTracker::get().getActiveSessionDuration();
+        m_variables["sessionTimeSec"] = sessionDuration;
+        m_variables["sessionTime"] = utils::formatTime(sessionDuration);
         m_variables["frame"] = (int64_t)gameLayer->m_gameState.m_currentProgress;
         m_variables["frameReal"] = gameLayer->m_gameState.m_levelTime * utils::getTPS();
         m_variables["isDead"] = gameLayer->m_player1->m_isDead;
@@ -735,6 +740,9 @@ namespace eclipse::labels {
 
         // Game state
         fetchGameplayData(utils::get<GJBaseGameLayer>());
+        auto botState = config::get<int>("bot.state", 0);
+        m_variables["replayState"] = botState == 1 ? "Recording" : botState == 2 ? "Playback" : "Disabled";
+        m_variables["replayInputCount"] = config::getTemp<int64_t>("bot.input-count", 0);
 
         // Globed
         fetchGlobedData(m_variables);

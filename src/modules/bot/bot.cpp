@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <gdr/gdr.hpp>
+#include <modules/config/config.hpp>
 #include <modules/gui/gui.hpp>
 #include <modules/hack/hack.hpp>
 
@@ -15,6 +16,7 @@ namespace eclipse::bot {
 
     void Bot::clearInputs() {
         m_replay.inputs.clear();
+        config::setTemp("bot.input-count", int64_t{0});
     }
 
     void Bot::restart() {
@@ -27,6 +29,7 @@ namespace eclipse::bot {
 
     void Bot::recordInput(int frame, PlayerButton button, bool player2, bool pressed) {
         m_replay.inputs.emplace_back(frame, static_cast<int>(button), player2, pressed);
+        config::setTemp("bot.input-count", static_cast<int64_t>(m_replay.inputs.size()));
     }
 
     std::optional<gdr::Input<>> Bot::poll(int frame) {
@@ -92,6 +95,7 @@ namespace eclipse::bot {
             return Err(std::move(res).unwrapErr());
 
         m_replay = std::move(res).unwrap();
+        config::setTemp("bot.input-count", static_cast<int64_t>(m_replay.inputs.size()));
 
         return Ok();
     }

@@ -17,6 +17,7 @@ namespace eclipse::hacks::Level {
     static bool levelFinishedLoading = false;
     static int32_t currentStartPosIndex = 0;
     static cocos2d::CCSequence* startPosSwitcherSequence = nullptr;
+    static size_t startPosSwitcherGeneration = 0;
 
     class $hack(StartPosSwitcher) {
     public:
@@ -69,7 +70,7 @@ namespace eclipse::hacks::Level {
         }
 
         static void pickStartPos(PlayLayer* playLayer, int32_t index) {
-            if (startPosObjects.empty() || !levelFinishedLoading) return;
+            if (!playLayer || startPosObjects.empty() || !levelFinishedLoading) return;
 
             auto count = static_cast<int32_t>(startPosObjects.size());
             if (index >= count)
@@ -78,9 +79,11 @@ namespace eclipse::hacks::Level {
                 index = count - 1;
 
             currentStartPosIndex = index;
-            auto func = [index] {
+            auto const generation = ++startPosSwitcherGeneration;
+            auto func = [index, playLayer, generation] {
+                if (generation != startPosSwitcherGeneration || utils::get<PlayLayer>() != playLayer) return;
                 startPosSwitcherSequence = nullptr;
-                PlayLayer* playLayer = utils::get<PlayLayer>();
+                if (!playLayer || (index >= 0 && static_cast<size_t>(index) >= startPosObjects.size())) return;
                 playLayer->m_currentCheckpoint = nullptr;
 
                 auto* startPos = index >= 0 ? startPosObjects[index] : nullptr;
@@ -97,9 +100,11 @@ namespace eclipse::hacks::Level {
             };
 
             float delay = config::get<double>("level.startpos_switcher.delay", 0.f);
+            if (startPosSwitcherSequence) {
+                playLayer->stopAction(startPosSwitcherSequence);
+                startPosSwitcherSequence = nullptr;
+            }
             if(delay <= 0.f) return func();
-
-            if(startPosSwitcherSequence) playLayer->stopAction(startPosSwitcherSequence);
 
             startPosSwitcherSequence = cocos2d::CCSequence::createWithTwoActions(
                 cocos2d::CCDelayTime::create(delay),
@@ -239,6 +244,9 @@ namespace eclipse::hacks::Level {
     class $modify(StartPosSwitcherPLHook, PlayLayer) {
         bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
             levelFinishedLoading = false;
+            currentStartPosIndex = -1;
+            ++startPosSwitcherGeneration;
+            startPosSwitcherSequence = nullptr;
             startPosObjects.clear();
 
             return PlayLayer::init(level, useReplay, dontCreateObjects);

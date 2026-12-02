@@ -95,6 +95,7 @@ namespace eclipse::life {
         bool exportToFile(std::filesystem::path const& path) const;
 
         [[nodiscard]] std::filesystem::path getDataPath() const { return m_dataPath; }
+        [[nodiscard]] double getActiveSessionDuration() const;
 
     private:
         LifeTracker() = default;

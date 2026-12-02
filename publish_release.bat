@@ -23,29 +23,20 @@ if "%VERSION%"=="" (
     pause
     exit /b 1
 )
-if /I not "%VERSION%"=="v6.0.8" (
-    echo [ERROR] This publisher is prepared for v6.0.8, but mod.json says %VERSION%.
+if /I not "%VERSION%"=="v6.1.3" (
+    echo [ERROR] This publisher is prepared for v6.1.3, but mod.json says %VERSION%.
     pause
     exit /b 1
 )
 
-rem Read the version from the package's root mod.json with Windows tar.
-rem This keeps the check independent of PowerShell JSON/ZIP behavior.
-set "PACKAGE_VERSION="
-for /f "tokens=2 delims=:, " %%v in ('tar -xOf "rawtrampis.mod.geode" mod.json ^| findstr /c:"version"') do if not defined PACKAGE_VERSION set "PACKAGE_VERSION=%%~v"
-if "%PACKAGE_VERSION%"=="" (
-    echo [ERROR] Could not read the root mod.json from rawtrampis.mod.geode.
-    echo Rebuild the package with build.ps1, then try again.
+set "RELEASE_NOTES=release_notes_%VERSION%.md"
+powershell -NoProfile -ExecutionPolicy Bypass -File "validate_release.ps1" -ExpectedVersion "%VERSION%"
+if errorlevel 1 (
+    echo [ERROR] Release validation failed. Fix the specific error above, then run build.ps1 and retry.
     pause
     exit /b 1
 )
-if /I not "%PACKAGE_VERSION%"=="%VERSION%" (
-    echo [ERROR] Package version %PACKAGE_VERSION% does not match mod.json version %VERSION%.
-    echo Rebuild rawtrampis.mod.geode with build.ps1, then try again.
-    pause
-    exit /b 1
-)
-echo Package version matches mod.json: %PACKAGE_VERSION%
+echo Package version, description, DLL, and release docs validated.
 echo Detected version from mod.json: %VERSION%
 echo Package: rawtrampis.mod.geode
 echo.
@@ -71,26 +62,13 @@ if errorlevel 1 (
 
 echo.
 echo [1/4] Checking release docs and preparing the detailed changelog...
-findstr /x /c:"# RawTrampis Pro %VERSION%" README.md >nul
-if errorlevel 1 goto release_docs_failed
-findstr /x /c:"# RawTrampis Pro %VERSION%" about.md >nul
-if errorlevel 1 goto release_docs_failed
-findstr /c:"description" mod.json | findstr /c:"%VERSION%" >nul
-if errorlevel 1 goto release_docs_failed
-findstr /b /c:"## %VERSION%" changelog.md >nul
-if errorlevel 1 goto release_docs_failed
-if not exist "release_notes_v6.0.8.md" goto release_docs_failed
-findstr /b /c:"## %VERSION%" release_notes_v6.0.8.md >nul
-if errorlevel 1 goto release_docs_failed
-tar -xOf "rawtrampis.mod.geode" mod.json | findstr /c:"description" | findstr /c:"%VERSION%" >nul
-if errorlevel 1 goto release_docs_failed
-copy /y "release_notes_v6.0.8.md" "release_notes.tmp" >nul
+copy /y "%RELEASE_NOTES%" "release_notes.tmp" >nul
 if errorlevel 1 goto release_docs_failed
 goto release_docs_ready
 
 :release_docs_failed
-    echo [ERROR] README, About, description, changelog, or release notes do not match %VERSION%.
-    echo Update the v6.0.8 release files and try again.
+    echo [ERROR] Could not prepare the validated %VERSION% release notes.
+    echo Check %RELEASE_NOTES% and the v6.1.3 documentation.
     del /q release_notes.tmp >nul 2>&1
     pause
     exit /b 1
@@ -112,7 +90,9 @@ echo.
 echo [2/4] Committing and pushing tracked changes to GitHub...
 git add -u
 git add -- src/hacks/Global/StretchResolution.cpp
-git add -- release_notes_v6.0.8.md
+git add -- src/hacks/Global/HideTextAlerts.cpp src/hacks/Global/SafeMode.hpp src/hacks/Level/AutoDeafen.hpp
+git add -- "%RELEASE_NOTES%" validate_release.ps1
+git add -- src/hacks/Global/CustomBackground.cpp src/hacks/Global/LoadAudioToMemory.cpp src/hacks/Global/LockDelta.cpp src/hacks/Level/AutoMusicSync.cpp
 git diff --cached --quiet
 if errorlevel 1 (
     git commit -m "Release %VERSION%"

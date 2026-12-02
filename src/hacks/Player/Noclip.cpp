@@ -7,6 +7,7 @@
 #include <modules/gui/components/toggle.hpp>
 #include <modules/hack/hack.hpp>
 #include <modules/labels/variables.hpp>
+#include <hacks/Level/AutoDeafen.hpp>
 
 #include <Geode/modify/EndLevelLayer.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
@@ -294,6 +295,7 @@ namespace eclipse::hacks::Player {
                     fields->m_deathIntervals.push_back({pct, pct});
                     auto deaths = config::getTemp<int>("noclipDeaths", 0);
                     config::setTemp<int>("noclipDeaths", deaths + 1);
+                    eclipse::hacks::Level::countAutoDeafenNoclipDeath();
                     if (config::get<bool>("player.noclip.deathlimit.toggle", false) && deaths + 1 >= config::get<int>("player.noclip.deathlimit", 0))
                         utils::get<PlayLayer>()->destroyPlayer(m_player1, nullptr);
                 } else if (!fields->m_deathIntervals.empty()) {

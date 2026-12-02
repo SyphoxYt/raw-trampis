@@ -5,6 +5,7 @@
 #include <modules/gui/cocos/nodes/CCMenuItemExt.hpp>
 #include <modules/gui/components/toggle.hpp>
 #include <modules/hack/hack.hpp>
+#include "SafeMode.hpp"
 
 #include <Geode/binding/GameStatsManager.hpp>
 
@@ -17,6 +18,7 @@
 #include <Geode/modify/RetryLevelLayer.hpp>
 
 #include <modules.hpp>
+#include <cctype>
 #include <ranges>
 
 namespace eclipse::hacks::Global {
@@ -32,6 +34,45 @@ namespace eclipse::hacks::Global {
 
     // Whether the last attempt had tripped any cheats
     bool s_trippedLastAttempt = false;
+
+    int getCheatIndicatorStatus() {
+        bool const active = config::getTemp("hasCheats", false);
+        bool const tripped = config::getTemp("trippedSafeMode", false);
+        if (!active) return tripped ? 1 : 0;
+
+        // The default keeps the existing behavior. Pointercrate Reference is
+        // deliberately conservative: known gameplay-changing toggles are red;
+        // any other active RawTrampis cheat remains amber because the list's
+        // published spreadsheet does not certify RawTrampis as a whole.
+        if (config::get<int>("labels.cheat-indicator.ruleset", 0) == 0) return 2;
+
+        static constexpr std::array<std::string_view, 23> knownDisallowed = {
+            "Noclip", "Speedhack", "TPS Bypass", "Bot", "Instant Complete",
+            "All Passable", "Autoclicker", "Click Teleport", "Jump Hack",
+            "Shipcopter", "Frame Stepper", "Hitbox Multiplier", "Force Platformer",
+            "Random Seed", "Legacy Reverse Physics", "Auto Pickup Coins",
+            "Swift Click", "Layout Mode", "Auto Kill", "Click Between Frames",
+            "Show Trajectory", "Lock Delta", "Frame Extrapolation"
+        };
+
+        for (auto const& item : hack::getCheatingHacks()) {
+            if (!item || !item->isCheating()) continue;
+            std::string_view const id = item->getId();
+            if (std::ranges::find(knownDisallowed, id) != knownDisallowed.end()) return 2;
+        }
+        for (auto& [id, callback] : api::getCheats()) {
+            if (!callback || !callback()) continue;
+            std::string normalized(id);
+            std::ranges::transform(normalized, normalized.begin(), [](unsigned char ch) {
+                return static_cast<char>(std::tolower(ch));
+            });
+            if (normalized.find("noclip") != std::string::npos ||
+                normalized.find("speedhack") != std::string::npos ||
+                normalized.find("autoclick") != std::string::npos ||
+                normalized.find("bot") != std::string::npos) return 2;
+        }
+        return 1;
+    }
 
     class $hack(AutoSafeMode) {
         static bool hasCheats() {
@@ -141,6 +182,51 @@ namespace eclipse::hacks::Global {
     REGISTER_HACK(AutoSafeMode)
     REGISTER_HACK(SafeMode)
 
+    class $hack(DisableCheats) {
+        static constexpr std::array<std::string_view, 21> s_boolCheatKeys = {
+            "player.autoclick", "player.clicktp", "bypass.instantcomplete",
+            "level.allpassable", "player.framestepper", "player.jumphack",
+            "level.autopickupcoins", "bypass.swiftclick", "player.noclip",
+            "level.forceplatformer", "global.speedhack.toggle", "global.tpsbypass.toggle",
+            "level.hitbox_multiplier", "level.layoutmode", "level.legacyreversephysics",
+            "player.shipcopter", "player.showtrajectory", "level.randomseed", "global.lockdelta",
+            "level.showtriggers", "level.showhitboxes"
+        };
+
+        static void turnOffActiveCheats() {
+            for (auto key : s_boolCheatKeys) {
+                if (config::get<bool>(key, false)) config::set(key, false);
+            }
+            if (config::get<int>("bot.state", 0) != 0) config::set("bot.state", 0);
+        }
+
+        void init() override {
+            config::setIfEmpty("global.disablecheats", false);
+            gui::MenuTab::find("tab.global")->addToggle("global.disablecheats")
+                ->handleKeybinds()->setDescription()
+                ->callback([](bool enabled) {
+                    if (enabled) turnOffActiveCheats();
+                });
+        }
+
+        void lateInit() override {
+            for (auto key : s_boolCheatKeys) {
+                config::addDelegate(key, [key] {
+                    if (config::get<bool>("global.disablecheats", false) && config::get<bool>(key, false))
+                        config::set(key, false);
+                });
+            }
+            config::addDelegate("bot.state", [] {
+                if (config::get<bool>("global.disablecheats", false) && config::get<int>("bot.state", 0) != 0)
+                    config::set("bot.state", 0);
+            });
+            if (config::get<bool>("global.disablecheats", false)) turnOffActiveCheats();
+        }
+
+        [[nodiscard]] const char* getId() const override { return "Disable Cheats"; }
+    };
+    REGISTER_HACK(DisableCheats)
+
     class $modify(SafeModePLHook, PlayLayer) {
         struct Fields {
             std::uint32_t totalJumps;
@@ -188,6 +274,7 @@ namespace eclipse::hacks::Global {
 
             s_trippedLastAttempt = false;
             s_attemptCheats.clear();
+            config::setTemp("currentRunJumps", int64_t{0});
             PlayLayer::resetLevel();
         }
 
@@ -208,8 +295,9 @@ namespace eclipse::hacks::Global {
         ENABLE_SAFE_HOOKS_ALL()
 
         void incrementJumps() {
-            if (config::get<bool>("global.safemode", false)
-                || AutoSafeMode::shouldEnable()
+            auto jumps = config::getTemp<int64_t>("currentRunJumps", 0);
+            config::setTemp("currentRunJumps", jumps + 1);
+            if ((config::get<bool>("global.safemode", false) || AutoSafeMode::shouldEnable())
                 && config::get<bool>("global.safemode.freeze_jumps", true))
                 return;
 
@@ -223,7 +311,8 @@ namespace eclipse::hacks::Global {
 
     static CCMenuItemSpriteExtra* createCI() {
         auto ci = cocos2d::CCLabelBMFont::create(".", "bigFont.fnt");
-        auto color = AutoSafeMode::hasCheats() ? CheatingColor : s_trippedLastAttempt ? TrippedColor : NormalColor;
+        auto const indicatorStatus = getCheatIndicatorStatus();
+        auto color = indicatorStatus == 2 ? CheatingColor : indicatorStatus == 1 ? TrippedColor : NormalColor;
         ci->setColor(color.toCCColor3B());
         auto msg = AutoSafeMode::constructMessage();
         auto btn = gui::cocos::createSpriteExtra(ci, [msg = std::move(msg)](auto) {

@@ -56,6 +56,11 @@ namespace eclipse::life {
         return instance;
     }
 
+    double LifeTracker::getActiveSessionDuration() const {
+        std::lock_guard lock(m_mutex);
+        return m_inLevel ? m_activeSession.durationSec : 0.0;
+    }
+
     std::string LifeTracker::currentDateString() {
         auto t = std::time(nullptr);
         std::tm localTm{};

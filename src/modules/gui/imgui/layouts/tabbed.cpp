@@ -65,6 +65,7 @@ namespace eclipse::gui::imgui {
                 {
                     auto screenSize = ImGui::GetIO().DisplaySize;
                     bool hasCorruptedPosition = false;
+                    bool hasOverlappingWindows = false;
                     auto windowStates = config::get("windows", std::vector<matjson::Value>());
                     for (auto& windowState: windowStates) {
                         auto title = windowState["title"].as<std::string>().unwrapOrDefault();
@@ -83,7 +84,28 @@ namespace eclipse::gui::imgui {
                             window->setDrawPosition(window->getPosition());
                         }
                     }
-                    if (hasCorruptedPosition || m_needsInitialStack) {
+                    // Existing configs can contain saved positions from an
+                    // earlier first-run pass where all panels were measured
+                    // at their default origin. Detect substantial intersections
+                    // and repair that layout once instead of preserving the
+                    // pile-up forever.
+                    for (size_t i = 0; i < m_windows.size() && !hasOverlappingWindows; ++i) {
+                        auto const& a = m_windows[i];
+                        if (!a.isOpen()) continue;
+                        for (size_t j = i + 1; j < m_windows.size(); ++j) {
+                            auto const& b = m_windows[j];
+                            if (!b.isOpen()) continue;
+                            auto const& aPos = a.getPosition();
+                            auto const& bPos = b.getPosition();
+                            auto overlapX = std::min(aPos.x + a.getSize().x, bPos.x + b.getSize().x) - std::max(aPos.x, bPos.x);
+                            auto overlapY = std::min(aPos.y + a.getSize().y, bPos.y + b.getSize().y) - std::max(aPos.y, bPos.y);
+                            if (overlapX > 12.f && overlapY > 12.f) {
+                                hasOverlappingWindows = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (hasCorruptedPosition || hasOverlappingWindows || m_needsInitialStack) {
                         for (auto& [window, target] : getStackedPositions()) {
                             window->setPosition(target);
                             window->setDrawPosition(target);
@@ -239,7 +261,8 @@ namespace eclipse::gui::imgui {
         ImVec2 screenSize = ImGui::GetIO().DisplaySize;
 
         float windowWidth = Window::MIN_SIZE.x * scale;
-        auto columns = static_cast<int>((screenSize.x - margin) / (windowWidth + margin));
+        auto columns = std::max(1, static_cast<int>((screenSize.x - margin) / (windowWidth + margin)));
+        bool const lockBuiltInColumn = firstColumnLock && columns > 1;
 
         float freeSpace = margin;
         if (config::get<"menu.horizontallyCenter", bool>(true)) {
@@ -252,7 +275,7 @@ namespace eclipse::gui::imgui {
         // Built-ins go into first column
         float x = freeSpace;
         float y = margin;
-        if (firstColumnLock) {
+        if (lockBuiltInColumn) {
             for (auto title : BuiltInWindows) {
                 auto it = std::ranges::find_if(m_windows, [&title](Window const& window) {
                     return window.getTitle() == title;
@@ -265,14 +288,12 @@ namespace eclipse::gui::imgui {
             }
         }
 
-        if (columns <= 0) return positions;
-
         // Rest are stacked to take as little space as possible
-        auto columnCount = firstColumnLock ? columns - 1 : columns;
+        auto columnCount = std::max(1, columns - (lockBuiltInColumn ? 1 : 0));
         std::vector<float> heights(columnCount, margin);
         for (auto& window : m_windows) {
             // Skip built-in windows when they are locked to the first column
-            if (firstColumnLock && std::ranges::find(BuiltInWindows, window.getTitle()) != BuiltInWindows.end())
+            if (lockBuiltInColumn && std::ranges::find(BuiltInWindows, window.getTitle()) != BuiltInWindows.end())
                 continue;
 
             // Find the column with the smallest height
@@ -280,7 +301,7 @@ namespace eclipse::gui::imgui {
             auto index = std::distance(heights.begin(), min);
 
             // Set the position
-            auto windowColumn = firstColumnLock ? index + 1 : index;
+            auto windowColumn = lockBuiltInColumn ? index + 1 : index;
             positions.emplace_back(&window, ImVec2(static_cast<float>(windowColumn) * (windowWidth + margin) + freeSpace, *min));
             *min += window.getSize().y + margin;
 

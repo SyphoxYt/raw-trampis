@@ -6,9 +6,9 @@
 // and also from https://github.com/geode-sdk/geode
 
 namespace eclipse::gui::cocos {
-    void ScrollLayer::scrollWheel(float pointX, float pointY) {
-        if (pointX != 0.0) {
-            CCScrollLayerExt::scrollLayer(pointX);
+    void ScrollLayer::scrollWheel(float wheelY, float) {
+        if (m_scrollWheelEnabled && wheelY != 0.f) {
+            CCScrollLayerExt::scrollLayer(wheelY);
         }
     }
     bool ScrollLayer::ccTouchBegan(cocos2d::CCTouch *touch, cocos2d::CCEvent *event) {
@@ -31,14 +31,9 @@ namespace eclipse::gui::cocos {
     }
     void ScrollLayer::ccTouchCancelled(cocos2d::CCTouch *touch, cocos2d::CCEvent *event) {
         if (m_cancellingTouches) return;
-        if (m_touchMoved == true) {
-            CCScrollLayerExt::ccTouchCancelled(touch, event);
-            touchFinish(touch);
-            if (m_touchOutOfBoundary != false) {
-                //unschedule(schedule_selector(ScrollLayerExt::checkBoundaryOfContent));
-                m_touchOutOfBoundary = false;
-            }
-        }
+        CCScrollLayerExt::ccTouchCancelled(touch, event);
+        touchFinish(touch);
+        m_touchOutOfBoundary = false;
     }
     void ScrollLayer::ccTouchEnded(cocos2d::CCTouch *touch, cocos2d::CCEvent *event) {
         CCScrollLayerExt::ccTouchEnded(touch, event);
@@ -53,7 +48,7 @@ namespace eclipse::gui::cocos {
         m_touchMoved = true;
         auto touchPoint = utils::get<cocos2d::CCDirector>()->convertToGL(touch->getLocationInView());
         if (touch == m_touchStart) {
-            m_touchPosition2 = m_touchPosition2 - touchPoint;
+            m_touchPosition2 = touchPoint;
         }
         if (fabsf(touchPoint.y - m_touchLastY) >= 10.F) {
             m_touchLastY = touchPoint.y;
@@ -167,7 +162,6 @@ namespace eclipse::gui::cocos {
         return ScrollLayer::create({ 0, 0, size.width, size.height }, scroll, vertical);
     }
     void ScrollLayer::touchFinish(cocos2d::CCTouch* touch) {
-        auto touchPoint = utils::get<cocos2d::CCDirector>()->convertToGL(touch->getLocationInView());
         if (touch == this->m_touchStart) {
             //auto pvVar1 = (CCMenuItemSpriteExtra *)itemForTouch((CCTouch *)this);
             auto pvVar1 = nullptr;

@@ -11,6 +11,7 @@
 #include <modules/gui/components/toggle.hpp>
 #include <modules/hack/hack.hpp>
 #include <modules/i18n/translations.hpp>
+#include <chrono>
 
 #include <Geode/modify/CheckpointObject.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
@@ -307,12 +308,37 @@ namespace eclipse::hacks::Bot {
 #endif
 
             tab->addToggle("bot.ignore-inputs")->handleKeybinds()->setDescription();
+            config::setIfEmpty("bot.autosave", false);
+            tab->addToggle("bot.autosave")->handleKeybinds()->setDescription();
 
             tab->addButton("common.new")->handleKeybinds()->callback(newReplay);
             tab->addButton("common.save")->handleKeybinds()->callback(saveReplay);
             tab->addButton("common.load")->handleKeybinds()->callback(loadReplay);
             tab->addButton("common.delete")->handleKeybinds()->callback(deleteReplay);
             tab->addButton("bot.open-replays-folder")->handleKeybinds()->callback(openReplaysFolder);
+            tab->addButton("bot.import-convert")->handleKeybinds()->callback([] {
+                geode::utils::file::FilePickOptions::Filter filter;
+                filter.description = "Replay JSON/GDR (*.json, *.gdr, *.gdr2)";
+                filter.files = {"*.json", "*.gdr", "*.gdr2"};
+                geode::async::spawn(
+                    geode::utils::file::pick(geode::utils::file::PickMode::OpenFile,
+                        {Mod::get()->getSaveDir(), {std::move(filter)}}),
+                    [](geode::utils::file::PickResult result) {
+                        if (!result) return;
+                        auto path = std::move(result).unwrapOr(std::nullopt);
+                        if (!path) return;
+                        gui::Engine::queueAfterDrawing([path = *path] {
+                            auto loaded = s_bot.load(path);
+                            if (loaded.isErr()) {
+                                Popup::create(i18n::get_("common.error"), loaded.unwrapErr());
+                                return;
+                            }
+                            config::set("bot.selectedreplay", path);
+                            Popup::create("Replay Imported", "Replay loaded. JSON files are converted to the internal GDR replay format automatically.");
+                        });
+                    }
+                );
+            });
         }
 
         [[nodiscard]] bool isCheating() const override {
@@ -345,6 +371,26 @@ namespace eclipse::hacks::Bot {
                     s_bot.clearInputs();
                 s_bot.restart();
             }
+        }
+
+        void onQuit() {
+            if (config::get<bool>("bot.autosave", false) &&
+                s_bot.getState() == bot::State::RECORD && s_bot.getInputCount() > 0) {
+                auto directory = Mod::get()->getSaveDir() / "replays";
+                std::error_code ec;
+                std::filesystem::create_directories(directory, ec);
+                if (!ec) {
+                    auto stamp = std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::system_clock::now().time_since_epoch()).count();
+                    auto path = directory / fmt::format("autosave-{}.gdr2", stamp);
+                    auto result = s_bot.save(path);
+                    if (result.isErr()) geode::log::warn("Replay autosave failed: {}", result.unwrapErr());
+                    else config::set("bot.selectedreplay", path);
+                } else {
+                    geode::log::warn("Replay autosave directory could not be created: {}", ec.message());
+                }
+            }
+            PlayLayer::onQuit();
         }
 
         CheckpointObject* markCheckpoint() {

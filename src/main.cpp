@@ -13,6 +13,8 @@
 #include <cstdlib>
 #include <filesystem>
 #include <functional>
+#include <map>
+#include <set>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -98,78 +100,165 @@ struct MenuSettingsSource {
     bool megaHack = false;
 };
 
-static std::vector<MenuSettingsSource> findMenuSettingsSources() {
-    static constexpr std::array<std::pair<std::string_view, std::string_view>, 6> menus = {{
-        {"eclipse.eclipse-menu", "Eclipse Menu"},
-        {"prevter.openhack", "OpenHack"},
-        {"absolllute.megahack", "Mega Hack"},
-        {"hjfod.betteredit", "BetterEdit"},
-        {"thesillydoggo.qolmod", "QOLMod"},
-        {"alquerez.nova", "Nova"}
-    }};
-
-    std::vector<MenuSettingsSource> sources;
-    for (auto const& [id, displayName] : menus) {
-        auto* installed = geode::Loader::get()->getInstalledMod(id);
-        if (!installed) continue;
-
-        auto dir = installed->getSaveDir();
-        std::error_code ec;
-        if (id == "absolllute.megahack") {
-            auto path = dir / "v9" / "hackpro.json";
-            if (std::filesystem::is_regular_file(path, ec)) sources.push_back({std::string(displayName), path, true});
-            continue;
-        }
-
-        for (auto const& file : {"config.json", "settings.json"}) {
-            auto path = dir / file;
-            ec.clear();
-            if (std::filesystem::is_regular_file(path, ec)) {
-                sources.push_back({std::string(displayName), path, false});
-                break;
+static size_t countCompatibleSettings(matjson::Value const& root) {
+    auto const& current = config::getStorage();
+    std::unordered_set<std::string> matches;
+    std::function<void(matjson::Value const&, size_t)> visit = [&](matjson::Value const& node, size_t depth) {
+        if (depth > 12) return;
+        if (node.isObject()) {
+            for (auto const& entry : node) {
+                auto key = entry.getKey();
+                if (key && current.contains(*key) && current[*key].type() == entry.type()) {
+                    matches.emplace(*key);
+                } else if (entry.isObject() || entry.isArray()) {
+                    visit(entry, depth + 1);
+                }
             }
+        } else if (node.isArray()) {
+            for (auto const& entry : node) visit(entry, depth + 1);
         }
-    }
+    };
+    visit(root, 0);
+    return matches.size();
+}
 
-    // Cover newer and renamed Geode menus by inspecting installed metadata.
-    // A settings file must also exist, so unrelated similarly named mods are ignored.
+static std::vector<MenuSettingsSource> findMenuSettingsSources() {
+    std::unordered_set<std::string> seenPaths;
+    std::set<std::string> detectedMenus;
+    std::map<std::string, std::pair<MenuSettingsSource, size_t>> bestSources;
+
+    // Keep migration discovery limited to the menus shown in the import UI.
+    // Match their actual IDs/names instead of broad words such as "menu" or
+    // "hack", which caused unrelated mods and every one of their JSON files
+    // to show up as repeated entries.
+    auto identifyMenu = [](std::string const& id, std::string const& name, std::string const& version) -> std::string {
+        auto compact = [](std::string value) {
+            value = normalizeSearchText(std::move(value));
+            value.erase(std::remove_if(value.begin(), value.end(), [](unsigned char c) {
+                return !std::isalnum(c);
+            }), value.end());
+            return value;
+        };
+        auto const compactId = compact(id);
+        auto const compactName = compact(name);
+        auto const compactIdentity = compact(id + " " + name);
+
+        if (compactIdentity.find("megahack") != std::string::npos) {
+            auto const compactVersion = compact(version);
+            for (auto versionNumber : {"9", "8", "7", "6"}) {
+                if (compactVersion.find(std::string("v") + versionNumber) != std::string::npos ||
+                    compactName.find(std::string("v") + versionNumber) != std::string::npos ||
+                    compactId.find(std::string("v") + versionNumber) != std::string::npos) {
+                    return std::string("Mega Hack v") + versionNumber;
+                }
+            }
+            return "Mega Hack";
+        }
+        if (compactIdentity.find("qolmod") != std::string::npos) return "QOLMod";
+        if (compactIdentity.find("eclipsemenu") != std::string::npos || compactName == "eclipse" ||
+            compactId == "eclipse" || compactId.ends_with(".eclipse")) return "Eclipse";
+        if (compactIdentity.find("icreate") != std::string::npos) return "iCreate";
+        if (compactIdentity.find("prismmenu") != std::string::npos || compactName == "prism") return "Prism Menu";
+        if (compactName == "gdhm" || compactId.ends_with(".gdhm") || compactId == "gdhm") return "GDHM";
+        if (compactName == "gdh" || compactId.ends_with(".gdh") || compactId == "gdh") return "GDH";
+        return {};
+    };
+
+    // Scan both Geode's per-mod config folder and the mod's save folder. Many
+    // menus keep exported profiles below version/profile subfolders rather than
+    // at a fixed config.json path. Bound depth, count, and file size so a broken
+    // or unrelated mod cannot make startup discovery expensive.
     for (auto* installed : geode::Loader::get()->getAllMods()) {
-        if (!installed || !installed->isLoaded()) continue;
+        if (!installed) continue;
         auto id = std::string(installed->getID());
         auto name = std::string(installed->getMetadata().getName());
-        auto identity = normalizeSearchText(id + " " + name);
-        if (identity.find("rawtrampis") != std::string::npos) continue;
-        if (identity.find("menu") == std::string::npos && identity.find("megahack") == std::string::npos &&
-            identity.find("openhack") == std::string::npos && identity.find("eclipse") == std::string::npos &&
-            identity.find("cheat") == std::string::npos) continue;
-        if (std::ranges::any_of(sources, [&](auto const& source) { return source.name == name; })) continue;
-        for (auto const* file : {"config.json", "settings.json"}) {
-            auto path = installed->getSaveDir() / file;
+        auto const displayName = name.empty() ? id : name;
+        auto const menuName = identifyMenu(id, name, installed->getVersion().toVString());
+        if (menuName.empty()) continue;
+        bool const megaHack = menuName.starts_with("Mega Hack");
+        detectedMenus.emplace(menuName);
+
+        size_t examined = 0;
+        auto inspectDirectory = [&](std::filesystem::path const& root) {
+            if (root.empty() || examined >= 24) return;
             std::error_code ec;
-            if (std::filesystem::is_regular_file(path, ec)) {
-                sources.push_back({name.empty() ? id : name, path, false});
-                break;
+            if (!std::filesystem::is_directory(root, ec)) return;
+            auto options = std::filesystem::directory_options::skip_permission_denied;
+            std::filesystem::recursive_directory_iterator it(root, options, ec), end;
+            for (; it != end && examined < 24; it.increment(ec)) {
+                if (ec) { ec.clear(); continue; }
+                auto depth = it.depth();
+                if (it->is_directory(ec) && depth >= 3) it.disable_recursion_pending();
+                if (ec || !it->is_regular_file(ec) || it->path().extension() != ".json") continue;
+                ++examined;
+                auto fileSize = it->file_size(ec);
+                if (ec || fileSize == 0 || fileSize > 4 * 1024 * 1024) { ec.clear(); continue; }
+                auto parsed = geode::utils::file::readJson(it->path());
+                if (parsed.isErr() || !parsed.unwrap().isObject()) continue;
+
+                auto const& json = parsed.unwrap();
+                bool const megaFormat = megaHack &&
+                    (json["PROFILES"].isObject() || json["V_DECIMAL"].isObject() || json["V_BOOL"].isObject());
+                auto compatibleCount = countCompatibleSettings(json);
+                // Ignore unrelated/unrecognized configs. Keep only a real
+                // Mega Hack profile or a file with compatible settings.
+                if (!megaFormat && compatibleCount == 0) continue;
+                auto normalizedPath = it->path().lexically_normal().string();
+                if (!seenPaths.emplace(normalizedPath).second) continue;
+                size_t const score = compatibleCount + (megaFormat ? 1000000 : 0);
+                auto candidate = MenuSettingsSource{menuName, it->path(), megaFormat};
+                auto existing = bestSources.find(menuName);
+                if (existing == bestSources.end() || score > existing->second.second) {
+                    bestSources[menuName] = {std::move(candidate), score};
+                }
             }
-        }
+        };
+
+        inspectDirectory(installed->getSaveDir());
+        inspectDirectory(installed->getConfigDir(false));
     }
 
 #ifdef GEODE_IS_WINDOWS
-    // Mega Hack may be installed as a standalone menu rather than registered as
-    // a Geode mod, so its save directory is not always discoverable via Loader.
+    // Also cover standalone Mega Hack installations that are not registered as
+    // Geode mods. Its v9 data has a stable filename but may be in either user
+    // data root depending on the installer.
     if (auto* localAppData = std::getenv("LOCALAPPDATA")) {
-        auto path = std::filesystem::path(localAppData) / "GeometryDash" / "geode" / "mods" /
-            "absolllute.megahack" / "v9" / "hackpro.json";
-        std::error_code ec;
-        if (std::filesystem::is_regular_file(path, ec) &&
-            std::ranges::none_of(sources, [](auto const& source) { return source.megaHack; })) {
-            sources.push_back({"Mega Hack", std::move(path), true});
+        auto root = std::filesystem::path(localAppData) / "GeometryDash";
+        for (auto const& path : {
+            root / "geode" / "mods" / "absolllute.megahack" / "v9" / "hackpro.json",
+            root / "Mega Hack" / "v9" / "hackpro.json",
+            root / "MegaHack" / "v9" / "hackpro.json"
+        }) {
+            std::error_code ec;
+            if (!std::filesystem::is_regular_file(path, ec)) continue;
+            auto parsed = geode::utils::file::readJson(path);
+            if (parsed.isErr() || !parsed.unwrap().isObject()) continue;
+            auto const& json = parsed.unwrap();
+            if (!json["PROFILES"].isObject() && !json["V_DECIMAL"].isObject() && !json["V_BOOL"].isObject()) continue;
+            auto normalizedPath = path.lexically_normal().string();
+            if (seenPaths.emplace(normalizedPath).second) {
+                auto const menuName = identifyMenu("absolllute.megahack", "Mega Hack", "v9");
+                detectedMenus.emplace(menuName);
+                bestSources[menuName] = {MenuSettingsSource{menuName, path, true}, 1000000};
+            }
         }
     }
 #endif
+
+    // Add each recognized menu once, even if it has no saved settings file or
+    // keeps several profile JSON files. Prefer the most compatible candidate.
+    std::vector<MenuSettingsSource> sources;
+    sources.reserve(detectedMenus.size());
+    for (auto const& name : detectedMenus) {
+        auto source = bestSources.find(name);
+        if (source != bestSources.end()) sources.push_back(std::move(source->second.first));
+        else sources.push_back({name, {}, false});
+    }
     return sources;
 }
 
 static size_t importMenuSettings(MenuSettingsSource const& source) {
+    if (source.path.empty()) return 0;
     auto result = geode::utils::file::readJson(source.path);
     if (result.isErr() || !result.unwrap().isObject()) return 0;
     auto const& json = result.unwrap();
@@ -275,7 +364,7 @@ static size_t importMenuSettings(MenuSettingsSource const& source) {
 }
 
 static void promptForMenuSettingsImport() {
-    constexpr std::string_view marker = "migration.settings-import-v6.0.7";
+    constexpr std::string_view marker = "migration.settings-import-v6.1.1";
     if (config::get<bool>(marker, false) || s_settingsImportPromptQueued) return;
 
     auto sources = findMenuSettingsSources();
@@ -299,11 +388,17 @@ static void promptForMenuSettingsImport() {
         [sources = std::move(sources)](auto*, bool copySettings) {
             if (copySettings) {
                 size_t total = 0;
+                bool hasFile = false;
                 for (auto const& source : sources) total += importMenuSettings(source);
-                geode::log::info("Imported {} compatible settings from detected mod menus", total);
-                geode::Notification::create(fmt::format("Imported {} compatible settings", total), geode::NotificationIcon::Info)->show();
+                for (auto const& source : sources) hasFile = hasFile || !source.path.empty();
+                if (!hasFile) {
+                    geode::Notification::create("Menu detected, but no saved settings file was found", geode::NotificationIcon::Warning)->show();
+                } else {
+                    geode::log::info("Imported {} compatible settings from detected mod menus", total);
+                    geode::Notification::create(fmt::format("Imported {} compatible settings", total), geode::NotificationIcon::Info)->show();
+                }
             }
-            config::set("migration.settings-import-v6.0.7", true);
+            config::set("migration.settings-import-v6.1.1", true);
             config::save();
         }
     );
@@ -762,5 +857,19 @@ $on_mod(Loaded) {
             style == "ImGui" ? gui::RendererType::ImGui : gui::RendererType::Cocos2d
         );
     });
+
+    auto applyDisplayMode = [](std::string const& mode) {
+        auto* manager = GameManager::sharedState();
+        if (!manager) return;
+        if (mode == "Fullscreen") {
+            manager->switchScreenMode(true, false, true, false);
+        } else if (mode == "Borderless Classic") {
+            manager->switchScreenMode(false, true, true, false);
+        } else {
+            manager->switchScreenMode(false, false, true, false);
+        }
+    };
+    applyDisplayMode(mod->getSettingValue<std::string>("display-mode"));
+    geode::listenForSettingChanges<std::string>("display-mode", applyDisplayMode);
 }
 

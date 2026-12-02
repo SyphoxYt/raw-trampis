@@ -49,9 +49,19 @@ namespace eclipse::hacks::Level {
         [[nodiscard]] const char* getId() const override { return "Confirm Practice"; }
     };
 
+    class $hack(ConfirmExit) {
+        void init() override {
+            config::setIfEmpty("level.confirmexit", false);
+            gui::MenuTab::find("tab.level")->addToggle("level.confirmexit")
+                ->handleKeybinds()->setDescription();
+        }
+        [[nodiscard]] const char* getId() const override { return "Confirm Exit"; }
+    };
+
     REGISTER_HACK(ConfirmRestart)
     REGISTER_HACK(ConfirmFullReset)
     REGISTER_HACK(ConfirmPractice)
+    REGISTER_HACK(ConfirmExit)
 
     class $modify(ConfirmRestartPauseLayerHook, PauseLayer) {
         ADD_HOOKS_DELEGATE("level.confirmrestart")
@@ -156,6 +166,24 @@ namespace eclipse::hacks::Level {
                     }
                 }
             );
+        }
+    };
+
+    class $modify(ConfirmExitPauseLayerHook, PauseLayer) {
+        ADD_HOOKS_DELEGATE("level.confirmexit")
+        struct Fields { bool m_isPopupVisible = false; };
+        void onQuit(cocos2d::CCObject* sender) {
+            if (m_fields->m_isPopupVisible) {
+                PauseLayer::onQuit(sender);
+                return;
+            }
+            geode::createQuickPopup("Exit Level", "Are you sure you want to leave this level?", "Stay", "Exit",
+                [this, sender](auto, bool confirm) {
+                    if (!confirm) return;
+                    m_fields->m_isPopupVisible = true;
+                    PauseLayer::onQuit(sender);
+                    m_fields->m_isPopupVisible = false;
+                });
         }
     };
 }

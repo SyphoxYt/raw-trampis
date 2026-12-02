@@ -820,7 +820,7 @@ namespace lifeui {
             out.push_back(QVariantMap{
                 {"title", "Start Playing to Unlock Insights"},
                 {"headline", "No Sessions Yet"},
-                {"detail", "Play any level with RawTrampis v6.0.8 loaded — playtime, efficiency trends, weekday patterns, and comparisons appear automatically."}
+                {"detail", "Play any level with RawTrampis v6.1.3 loaded — playtime, efficiency trends, weekday patterns, and comparisons appear automatically."}
             });
             return out;
         }

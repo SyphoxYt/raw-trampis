@@ -41,11 +41,14 @@ namespace eclipse::gui::imgui {
         auto tm = ThemeManager::get();
         auto scale = tm->getGlobalScale();
 
-        // Calculate distance to the bottom to make window fit the screen
-        auto maxSizeH = MAX_SIZE.y * scale;
+        // Bound each window to the visible area before measuring it. Without
+        // this, the first hidden layout pass can size windows taller than the
+        // screen; the auto-stack then uses stale heights and places panels on
+        // top of each other after they are clamped back on-screen.
         auto bottomMargin = tm->getWindowMargin();
-        if (m_position.y + m_size.y > screenSize.y - bottomMargin - 1) // -1 to prevent flickering
-            maxSizeH = std::max(MIN_SIZE.y * scale, screenSize.y - m_position.y - bottomMargin);
+        auto safeTop = std::clamp(m_position.y, 0.f, std::max(0.f, screenSize.y - bottomMargin));
+        auto availableHeight = std::max(MIN_SIZE.y * scale, screenSize.y - safeTop - bottomMargin);
+        auto maxSizeH = std::min(MAX_SIZE.y * scale, availableHeight);
 
         ImGui::SetNextWindowSizeConstraints({MIN_SIZE.x * scale, MIN_SIZE.y * scale},
                                             {MAX_SIZE.x * scale, maxSizeH});

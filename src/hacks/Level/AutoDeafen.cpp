@@ -3,8 +3,11 @@
 #include <modules/gui/components/button.hpp>
 #include <modules/gui/components/float-toggle.hpp>
 #include <modules/gui/components/label.hpp>
+#include <modules/gui/components/input-int.hpp>
+#include <modules/gui/components/toggle.hpp>
 #include <modules/hack/hack.hpp>
 #include <modules/keybinds/manager.hpp>
+#include "AutoDeafen.hpp"
 
 #include <Geode/modify/PlayLayer.hpp>
 #include <algorithm>
@@ -22,6 +25,8 @@ namespace eclipse::hacks::Level {
         constexpr size_t kMaxChordKeys = 5;
 
         bool s_isDeafened = false;
+        int s_deathsThisLevel = 0;
+        bool s_countedDeathThisAttempt = false;
         bool s_isCapturingChord = false;
         bool s_chordCaptureListenerAdded = false;
         std::vector<keybinds::Keys> s_recordedChord;
@@ -214,10 +219,17 @@ namespace eclipse::hacks::Level {
         }
     }
 
+    void countAutoDeafenNoclipDeath() {
+        ++s_deathsThisLevel;
+    }
+
     class $hack(AutoDeafen) {
         void init() override {
             config::setIfEmpty("level.autodeafen.toggle", false);
             config::setIfEmpty("level.autodeafen", 50.0);
+            config::setIfEmpty("level.autodeafen.death-limit-enabled", false);
+            config::setIfEmpty("level.autodeafen.max-deaths", 0);
+            config::setIfEmpty("level.autodeafen.include-practice", false);
 
             if (!config::has(kChordConfig)) {
                 auto legacy = config::get<keybinds::KeybindProps>(
@@ -238,6 +250,13 @@ namespace eclipse::hacks::Level {
             tab->addFloatToggle("level.autodeafen", 1.f, 99.f, "%.0f%%")
                ->handleKeybinds()
                ->setDescription();
+            tab->addToggle("level.autodeafen.death-limit-enabled")
+               ->setDescription()
+               ->addOptions([](auto options) {
+                   options->addInputInt("level.autodeafen.max-deaths", 0, 999)
+                       ->setDescription("Maximum number of deaths allowed before Auto Deafen skips this run.");
+               });
+            tab->addToggle("level.autodeafen.include-practice")->setDescription();
             s_chordLabelComponent = tab->addLabel("level.autodeafen.chord-label");
             s_chordLabelComponent->setText(fmt::format("Deafen Chord: {}", config::get<std::string>(kChordConfig, "F10")));
             s_chordLabelComponent->setDescription("Use the capture button, press the keys together, and release them to save. Up to five keys are supported.");
@@ -271,7 +290,9 @@ namespace eclipse::hacks::Level {
                     }
                     if (event.down) {
                         if (s_pressedChord.contains(event.props.key)) return true;
+#ifdef GEODE_IS_WINDOWS
                         if (keyToVK(event.props.key) == 0) return true;
+#endif
                         if (std::find(s_recordedChord.begin(), s_recordedChord.end(), event.props.key) == s_recordedChord.end()) {
                             if (s_recordedChord.size() >= kMaxChordKeys) {
                                 s_isCapturingChord = false;
@@ -300,9 +321,33 @@ namespace eclipse::hacks::Level {
     class $modify(AutoDeafenPLHook, PlayLayer) {
         ALL_DELEGATES_AND_SAFE_PRIO("level.autodeafen.toggle")
 
+        bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
+            // A level can be replaced without going through onQuit/resetLevel.
+            // Undo the synthetic shortcut before clearing the session state so
+            // a scene transition cannot leave the user deafened.
+            if (s_isDeafened) triggerDeafenShortcut();
+            s_isDeafened = false;
+            s_deathsThisLevel = 0;
+            s_countedDeathThisAttempt = false;
+            return PlayLayer::init(level, useReplay, dontCreateObjects);
+        }
+
+        void destroyPlayer(PlayerObject* player, GameObject* cause) override {
+            if (!config::get<bool>("player.noclip", false) && !m_hasCompletedLevel &&
+                !s_countedDeathThisAttempt && player) {
+                ++s_deathsThisLevel;
+                s_countedDeathThisAttempt = true;
+            }
+            PlayLayer::destroyPlayer(player, cause);
+        }
+
         void postUpdate(float dt) override {
             PlayLayer::postUpdate(dt);
-            if (!s_isDeafened && !m_isPracticeMode && !m_hasCompletedLevel) {
+            bool const allowPractice = config::get<bool>("level.autodeafen.include-practice", false);
+            bool const useDeathLimit = config::get<bool>("level.autodeafen.death-limit-enabled", false);
+            int const maxDeaths = std::clamp(config::get<int>("level.autodeafen.max-deaths", 0), 0, 999);
+            bool const deathConditionMet = !useDeathLimit || s_deathsThisLevel <= maxDeaths;
+            if (!s_isDeafened && (!m_isPracticeMode || allowPractice) && !m_hasCompletedLevel && deathConditionMet) {
                 double threshold = config::get<double>("level.autodeafen", 50.0);
                 if (this->getCurrentPercent() >= threshold) {
                     s_isDeafened = true;
@@ -317,6 +362,7 @@ namespace eclipse::hacks::Level {
                 triggerDeafenShortcut();
             }
             PlayLayer::resetLevel();
+            s_countedDeathThisAttempt = false;
         }
 
         void onQuit() {

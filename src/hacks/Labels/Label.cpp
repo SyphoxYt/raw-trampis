@@ -2,6 +2,7 @@
 
 #include <modules/config/config.hpp>
 #include <modules/labels/variables.hpp>
+#include <hacks/Global/SafeMode.hpp>
 #include "LabelContainer.hpp"
 
 namespace eclipse::hacks::Labels {
@@ -29,11 +30,11 @@ namespace eclipse::hacks::Labels {
             return;
         }
 
-        bool isCheating = config::getTemp<"hasCheats">(false);
+        auto indicatorStatus = Global::getCheatIndicatorStatus();
         bool hasTripped = config::getTemp<"trippedSafeMode">(false);
         bool showOnlyCheating = config::get<"labels.cheat-indicator.only-cheating">(false);
 
-        if (showOnlyCheating && !(isCheating || hasTripped)) {
+        if (showOnlyCheating && indicatorStatus == 0 && !hasTripped) {
             label->setVisible(false);
             return;
         }
@@ -45,7 +46,7 @@ namespace eclipse::hacks::Labels {
         );
 
         // Cheating - Red, Tripped - Orange, Normal - Green
-        auto color = isCheating ? gui::Colors::RED : hasTripped
+        auto color = indicatorStatus == 2 ? gui::Colors::RED : (indicatorStatus == 1 || hasTripped)
                                 ? gui::Color{0.72f, 0.37f, 0.f}
                                 : gui::Colors::GREEN;
         label->setColor(color.toCCColor3B());

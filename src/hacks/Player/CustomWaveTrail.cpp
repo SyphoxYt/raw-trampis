@@ -100,13 +100,11 @@ namespace eclipse::hacks::Player {
                     if (PL->m_player1 && s_currentStreak == nullptr) {
                         if (this == PL->m_player1->m_waveTrail) {
                             s_currentStreak = this;
-                            PL->m_player1->m_waveTrail->updateStroke(dt);
                         }
                     }
                     if (PL->m_player2 && s_currentStreak2 == nullptr) {
                         if (this == PL->m_player2->m_waveTrail) {
                             s_currentStreak2 = this;
-                            PL->m_player2->m_waveTrail->updateStroke(dt);
                         }
                     }
                 }
@@ -119,13 +117,15 @@ namespace eclipse::hacks::Player {
     class $modify(WaveTrailStrokeHSHook, cocos2d::CCDrawNode) {
         ADD_HOOKS_DELEGATE("player.customwavetrail.outline")
         bool drawPolygon(cocos2d::CCPoint *verts, unsigned int count, const cocos2d::ccColor4F &fillColor, float borderWidth, const cocos2d::ccColor4F &borderColor, cocos2d::BorderAlignment alignment) {
+            if (!verts || count < 4)
+                return CCDrawNode::drawPolygon(verts, count, fillColor, borderWidth, borderColor, alignment);
             if ((fillColor.r == 1.F && fillColor.g == 1.F && fillColor.b == 1.F && fillColor.a != 1.F) || ((s_currentStreak != this) && (s_currentStreak2 != this)))
                 return CCDrawNode::drawPolygon(verts, count, fillColor, borderWidth, borderColor, alignment);
 
             auto color = config::get<"player.customwavetrail.outline.color", gui::Color>(gui::Colors::BLACK);
             auto width = config::get<"player.customwavetrail.outline.stroke", double>(2.F);
 
-            this->setBlendFunc(cocos2d::CCSprite::create()->getBlendFunc());
+            this->setBlendFunc({GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA});
             this->setZOrder(-1);
 
             const int glowLayers = config::get<"player.customwavetrail.outline.blur", int>(0);

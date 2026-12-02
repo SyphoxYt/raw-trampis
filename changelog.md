@@ -1,6 +1,97 @@
 # RawTrampis Pro — Release History
 
-This changelog records the project’s user-visible changes from v1.0.0 through v6.0.8. Changes are grouped by category for quick scanning.
+This changelog records the project’s user-visible changes from v1.0.0 through v6.1.3. Changes are grouped by category for quick scanning.
+
+## v6.1.3 — StartPos, Scrolling, and First-Run Layout Fixes
+
+### Fixed
+- **StartPos keybinds:** module/gameplay bindings now take priority over the menu-toggle chord when both use the same key combination. Switching a StartPos no longer unexpectedly opens the RawTrampis menu.
+- **Level list scrolling:** removed the no-scrollbar flag from tabbed feature windows so long lists expose a scrollbar and can reach their last modules.
+- **Cocos scroll state:** initialized touch/cancel state before the first gesture, corrected tracked touch coordinates, ensured cancellation cleans up the base scroll handler, and honored the scroll-wheel enable setting.
+- **First-launch panel overlap:** limited window height to the available display area before measuring and stacking panels. Existing saved layouts with substantial overlap are detected and arranged again.
+- **Delayed StartPos requests:** a new switch cancels an older pending request, level initialization clears stale sequence state, and callbacks validate the current PlayLayer and object index before use.
+- **Label scales and event values:** fixed ImGui controls whose `0..0` clamp forced label scale to zero. Label and event scales, event delay/duration/easing, and label offsets now have valid bounds; label scale remains editable by dragging or Ctrl-click text entry.
+
+### Release and publisher
+- Updated version metadata, README, About, detailed changelog, release notes, and publisher to v6.1.3.
+- Replaced the publisher's `findstr` document checks with structured PowerShell validation of exact README/About headers, the changelog section, release-notes header, source and package versions/descriptions, and packaged module freshness.
+- The release publisher was updated for v6.1.3 and has not been run. Nothing has been pushed or published.
+
+## v6.1.2 — Wave Trail, Timing, Audio, and Customization
+
+### Added
+- **Trail Cutting:** start a clean HardStreak segment when wave gravity changes, avoiding a long diagonal connection between wave directions.
+- **Custom Background:** choose the Geometry Dash menu background color.
+- **Load Audio to Memory:** optionally preload music when it is loaded; the setting warns that this keeps more audio in memory.
+- **Lock Delta:** choose a fixed simulation rate from 30 to 1000 ticks per second. The optional Real Time mode runs multiple fixed steps as needed to catch up with frame time, with a bounded backlog.
+- **Auto Music Sync:** compare the active song clock with the level clock every quarter second and correct drift above the selected threshold. Levels with song-trigger timelines are skipped to avoid seeking the wrong track.
+- **Collision categories:** independently enable All Passable for solids, hazards, slopes, and other objects; disabling a category restores each object's original collision flag.
+- **Player burst particles:** add a dedicated No Particles control for dash/swing bursts. Classic Particles hides newer bursts by visibility and leaves their systems running.
+- **Fullscreen selector:** choose Windowed, Fullscreen, or Borderless Classic mode from Geode settings.
+
+### Fixed
+- Removed a recursive extra `HardStreak::updateStroke` call that advanced the first wave-trail update twice.
+- Corrected new feature control descriptions and compiled the changed/new source units with the configured MSVC 2022 toolchain.
+
+### Release files
+- Updated the mod and Qt Life version to v6.1.2, rebuilt the Qt 6.8.3 Life bundle, and synchronized README, About, translations, package freshness checks, and detailed release notes. Fixed build-script packaging so it does not depend on a configured Geode install profile. The publisher remains unrun.
+
+## v6.1.1 — Editor Controls, Exit Confirmation, and Particle Stability
+
+### Added
+- **Confirm Exit:** optional confirmation before leaving a level through the pause menu.
+- **No Death X:** hides the playtest death marker in the editor.
+- **No Playtest Zoom:** prevents editor zoom buttons from changing the camera during active playback/playtesting, independently from Editor Extension.
+- **No Wave Trail:** hides HardStreak trails and restores the captured visibility state when the feature is turned off.
+- **Replay Auto-save:** optionally writes a timestamped GDR2 recording when leaving a level. The replay tab also has a visible JSON/GDR/GDR2 import action; JSON is passed through the existing converter.
+- **Cheat indicator ruleset:** add All Enabled Cheats and conservative Pointercrate Reference modes. Pointercrate mode distinguishes recognized gameplay-changing cheats (red) from active, unclassified options (amber). This is only a visual indicator, not an eligibility verdict or gameplay lockout.
+- **Disable Cheats:** turn off recognized gameplay-cheat toggles and prevent those toggles from being re-enabled while the option remains on.
+- **Particle categories:** split portal and player-burst particle hiding from the existing miscellaneous and level-authored controls.
+- **Session/run labels:** expose cumulative Session Time, per-run Jumps, Replay State, and replay input count as built-in labels and script variables.
+- **Auto Deafen conditions:** add an optional maximum-deaths filter for the configured progress threshold, with deaths counted across attempts in the current level session. Practice Mode support is separately configurable; Noclip does not suppress the trigger.
+- **Hide Text Alerts:** add an option to suppress Geometry Dash's in-game text alert popups.
+
+### Fixed
+- **Classic Particles:** hide the added dash/swing burst emitters without stopping their systems. Geometry Dash can reuse them normally, and the original visibility state returns when the setting is disabled.
+- **No Particles restore:** the parent toggle now restores particle visibility when turned off; portal effects no longer share the misc-particle visibility setting.
+- **Editor zoom controls:** custom zoom limits now apply only while Editor Extension is enabled; disabling it routes zoom back through the original Geometry Dash handler.
+- **Settings import:** new v6.1.1 marker lets existing installations retry the first-launch compatibility prompt.
+- **Auto Deafen state:** release the synthetic shortcut when a new level replaces the current scene, preventing a stale deafened state across direct level transitions. Keep the key-capture listener portable on non-Windows builds.
+- **Trail safety:** constrain Legacy Trail point counts to the supported control range, reject malformed short polygons before indexing them in Custom Wave Trail, and avoid allocating a temporary sprite per polygon draw.
+
+### Updated
+- Bumped mod and Qt Life version metadata, UI labels, descriptions, README, About, release notes, and publisher checks to v6.1.1.
+- Keep the optional Globed integration within its Geode 5.11-compatible 2.1.4–2.2.x API range.
+- Publisher script was updated only; it was not run and no GitHub release was created.
+
+## v6.1.0 — Stretch Layout, Import Discovery, and Frame Extrapolation
+
+### Fixed
+- Preserve Geometry Dash's original vertical logical scale while applying the selected stretched aspect ratio. The design width is derived from the preset aspect, so menu grids and gameplay keep their expected coordinate scale instead of being laid out on a 1000–1700 point canvas.
+- Route both applying a stretch profile and restoring Default through Cocos' design-resolution setter. This lets Cocos recalculate scale factors, viewport rectangle, director window size, and GL state together; the old manual scale-field overwrite that could leave stale projection/viewport state is removed.
+- Frame Extrapolation now predicts player rotation as well as position, handles angle wraparound, restores true transforms before the next simulation update, and clears both linear/angular history on disable, reset, invalid timing, or large position discontinuities.
+- Validate non-finite TPS values before deriving an extrapolation step.
+
+### Added
+- Search installed Geode menu mods whether or not they are currently loaded, scanning both per-mod save folders and per-mod config folders for JSON settings/profile files up to a bounded depth, file count, and size.
+- Match nested compatible settings by key and JSON type; detect Mega Hack profile exports from their versioned `PROFILES`, `V_DECIMAL`, and `V_BOOL` structure. Retain the explicit Mega Hack v9 setting mappings for supported numeric values and profile toggles.
+- Add a v6.1.0 settings-import marker so existing installs can receive the compatibility prompt again. If a menu is detected but has no readable profile, tell the user rather than claiming settings were imported.
+
+### Release
+- Bump the mod and Qt Life runtime to v6.1.0, update descriptions and version labels, and prepare the v6.1.0 release notes/publisher checks. The publisher script is updated but has not been run and nothing has been published to GitHub.
+- Mega Hack's public feature list highlights Smart StartPos, hitboxes, Frame Extrapolation, Replay, and Geode/standalone support. RawTrampis already has corresponding Smart StartPos/StartPos, hitbox, Frame Extrapolation, and bot/replay tools; this release improves the extrapolation path without claiming compatibility with every proprietary Mega Hack setting.
+
+## v6.0.9 — Stretched Viewport and Resolution Fix
+
+### Fixed
+- Reapply the selected Exact Fit design resolution whenever Geometry Dash resets Cocos viewport dimensions, preventing the render area from reverting to a smaller boxed-in view.
+- Keep camera/design sizing in sync by letting Cocos update its director window size through the normal resolution setter instead of assigning it separately.
+
+### Added
+- Added 1280×960 and 1024×768 to the existing Default, 1720×1080, 1440×1080, and 1080×1080 modes.
+
+### Updated
+- Updated release metadata, translations, README, About page, and publisher checks to v6.0.9.
 
 ## v6.0.8 — Stretched Resolution and Text Controls
 

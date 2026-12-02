@@ -316,13 +316,24 @@ namespace eclipse::keybinds {
         // capture listener or an ImGui text field is active. Treat configured
         // modifiers as required bits, allowing harmless extra modifiers.
         auto menuToggle = getKeybind("menu.toggle");
+        bool suppressMenuToggle = false;
         if (menuToggle) {
             auto expected = menuToggle.value().get().getKey();
             auto expectedMods = static_cast<uint8_t>(expected.mods);
             auto pressedMods = static_cast<uint8_t>(key.props.mods);
             if (key.props.key == expected.key && (pressedMods & expectedMods) == expectedMods) {
-                menuToggle.value().get().execute(key);
-                return;
+                // Gameplay/module actions take precedence over a colliding
+                // menu key. This prevents StartPos switching from opening the
+                // overlay when both actions are bound to the same chord.
+                suppressMenuToggle = std::ranges::any_of(m_keybinds, [&](auto const& binding) {
+                    return binding.getId() != "menu.toggle" &&
+                        (binding.isInitialized() || binding.isInternal()) &&
+                        binding.getKey() == key.props;
+                });
+                if (!suppressMenuToggle) {
+                    menuToggle.value().get().execute(key);
+                    return;
+                }
             }
         }
 
@@ -359,6 +370,7 @@ namespace eclipse::keybinds {
         bool ignoreInPlayLayer = !utils::get<PlayLayer>() && config::get<bool>("keybind.in-game-only", false);
 
         for (auto& keybind : m_keybinds) {
+            if (suppressMenuToggle && keybind.getId() == "menu.toggle") continue;
             auto bindKey = keybind.getKey();
             bool matches = bindKey == key.props;
 

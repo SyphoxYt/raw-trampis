@@ -12,20 +12,20 @@
 #include <Geode/modify/CCLabelBMFont.hpp>
 #include <Geode/modify/CCLabelAtlas.hpp>
 #include <Geode/modify/CCLabelTTF.hpp>
+#include <Geode/modify/CCEGLViewProtocol.hpp>
+#include <Geode/modify/CCEGLView.hpp>
 #include <Geode/binding/PlayLayer.hpp>
 
 #include <array>
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 namespace eclipse::hacks::Global {
     namespace {
         struct OriginalViewport {
             bool captured = false;
             cocos2d::CCSize designSize{};
-            cocos2d::CCSize frameSize{};
-            float scaleX = 1.f;
-            float scaleY = 1.f;
             ResolutionPolicy policy = kResolutionExactFit;
         };
 
@@ -33,20 +33,22 @@ namespace eclipse::hacks::Global {
         int s_currentMode = 0;
         bool s_stretchMenuText = true;
         bool s_stretchGameText = true;
+        bool s_applyingResolution = false;
 
-        static constexpr std::array<cocos2d::CCSize, 4> kStretchModes = {{
+        static constexpr std::array<cocos2d::CCSize, 6> kStretchModes = {{
             {0.f, 0.f},
             {1720.f, 1080.f},
             {1440.f, 1080.f},
-            {1080.f, 1080.f}
+            {1080.f, 1080.f},
+            {1280.f, 960.f},
+            {1024.f, 768.f}
         }};
 
         void captureOriginalViewport(cocos2d::CCEGLView* view) {
             if (s_originalViewport.captured || !view) return;
-            s_originalViewport.designSize = view->getDesignResolutionSize();
-            s_originalViewport.frameSize = view->getFrameSize();
-            s_originalViewport.scaleX = view->m_fScaleX;
-            s_originalViewport.scaleY = view->m_fScaleY;
+            auto const size = view->getDesignResolutionSize();
+            if (size.width <= 0.f || size.height <= 0.f) return;
+            s_originalViewport.designSize = size;
             s_originalViewport.policy = view->m_eResolutionPolicy;
             s_originalViewport.captured = true;
         }
@@ -57,26 +59,43 @@ namespace eclipse::hacks::Global {
             if (!view || !director) return;
             captureOriginalViewport(view);
 
-            s_currentMode = std::clamp(config::get<int>("interface.stretched-resolution", 0), 0, 3);
+            s_currentMode = std::clamp(config::get<int>("interface.stretched-resolution", 0), 0, 5);
+            s_applyingResolution = true;
             if (s_currentMode == 0) {
                 auto const size = s_originalViewport.designSize;
-                if (size.width <= 0.f || size.height <= 0.f) return;
-                director->m_obWinSizeInPoints = size;
-                view->setDesignResolutionSize(size.width, size.height, s_originalViewport.policy);
-                auto const frame = view->getFrameSize();
-                if (std::abs(frame.width - s_originalViewport.frameSize.width) < 0.5f &&
-                    std::abs(frame.height - s_originalViewport.frameSize.height) < 0.5f) {
-                    view->m_fScaleX = s_originalViewport.scaleX;
-                    view->m_fScaleY = s_originalViewport.scaleY;
+                if (size.width <= 0.f || size.height <= 0.f) {
+                    s_applyingResolution = false;
+                    return;
                 }
+                auto policy = s_originalViewport.policy == kResolutionUnKnown
+                    ? kResolutionExactFit
+                    : s_originalViewport.policy;
+                view->setDesignResolutionSize(size.width, size.height, policy);
+                s_applyingResolution = false;
                 return;
             }
 
-            auto const size = kStretchModes[s_currentMode];
-            director->m_obWinSizeInPoints = size;
-            // Exact Fit maps the selected design rectangle over the full real
-            // viewport independently on each axis, avoiding letterbox bars.
-            view->setDesignResolutionSize(size.width, size.height, kResolutionExactFit);
+            auto const aspect = kStretchModes[s_currentMode].width / kStretchModes[s_currentMode].height;
+            auto const original = s_originalViewport.designSize;
+            if (original.width <= 0.f || original.height <= 0.f || !std::isfinite(aspect) || aspect <= 0.f) {
+                s_applyingResolution = false;
+                return;
+            }
+
+            // Keep Geometry Dash's original vertical coordinate scale so its
+            // menus, HUD anchors, and camera retain their expected layout. Only
+            // change the logical aspect ratio; Exact Fit then stretches that
+            // canvas across the complete drawable frame on both axes.
+            auto const width = original.height * aspect;
+            view->setDesignResolutionSize(width, original.height, kResolutionExactFit);
+            s_applyingResolution = false;
+        }
+
+        void captureDefaultResolution(cocos2d::CCEGLViewProtocol* view, float width, float height, ResolutionPolicy policy) {
+            if (s_originalViewport.captured || !view || width <= 0.f || height <= 0.f) return;
+            s_originalViewport.designSize = cocos2d::CCSize(width, height);
+            s_originalViewport.policy = policy;
+            s_originalViewport.captured = true;
         }
 
         float textWidthCompensation(bool forGameplay) {
@@ -99,7 +118,7 @@ namespace eclipse::hacks::Global {
             config::setIfEmpty("interface.stretched-resolution", 0);
             config::setIfEmpty("interface.stretch-menu-text", true);
             config::setIfEmpty("interface.stretch-game-text", true);
-            s_currentMode = std::clamp(config::get<int>("interface.stretched-resolution", 0), 0, 3);
+            s_currentMode = std::clamp(config::get<int>("interface.stretched-resolution", 0), 0, 5);
             s_stretchMenuText = config::get<bool>("interface.stretch-menu-text", true);
             s_stretchGameText = config::get<bool>("interface.stretch-game-text", true);
 
@@ -108,11 +127,13 @@ namespace eclipse::hacks::Global {
                 i18n::get_("interface.stretch-mode.default"),
                 i18n::get_("interface.stretch-mode.1720"),
                 i18n::get_("interface.stretch-mode.1440"),
-                i18n::get_("interface.stretch-mode.1080")
+                i18n::get_("interface.stretch-mode.1080"),
+                i18n::get_("interface.stretch-mode.1280"),
+                i18n::get_("interface.stretch-mode.1024")
             }, config::get<int>("interface.stretched-resolution", 0))
                 ->setDescription()
                 ->callback([](int value) {
-                    s_currentMode = std::clamp(value, 0, 3);
+                    s_currentMode = std::clamp(value, 0, 5);
                     config::set("interface.stretched-resolution", s_currentMode);
                     config::save();
                     geode::queueInMainThread([] { applyStretchResolution(); });
@@ -132,6 +153,38 @@ namespace eclipse::hacks::Global {
     };
 
     REGISTER_HACK(StretchResolution)
+
+    // Geometry Dash and display-mode changes can reset the Cocos design size
+    // after the setting is selected. Reapply the aspect profile through Cocos'
+    // setter so the director size, GL viewport, and camera stay synchronized.
+    class $modify(StretchResolutionViewportHook, cocos2d::CCEGLViewProtocol) {
+        void setDesignResolutionSize(float width, float height, ResolutionPolicy policy) {
+            if (s_applyingResolution) {
+                CCEGLViewProtocol::setDesignResolutionSize(width, height, policy);
+                return;
+            }
+
+            if (s_currentMode == 0) {
+                captureDefaultResolution(this, width, height, policy);
+                CCEGLViewProtocol::setDesignResolutionSize(width, height, policy);
+                return;
+            }
+
+            // Let the game update its real frame/projection state first, then
+            // replace the design rectangle with the selected stretch mode.
+            CCEGLViewProtocol::setDesignResolutionSize(width, height, policy);
+            geode::queueInMainThread([] { applyStretchResolution(); });
+        }
+    };
+
+    class $modify(StretchResolutionFrameHook, cocos2d::CCEGLView) {
+        void setFrameSize(float width, float height) {
+            CCEGLView::setFrameSize(width, height);
+            if (s_currentMode > 0) {
+                geode::queueInMainThread([] { applyStretchResolution(); });
+            }
+        }
+    };
 
     class $modify(StretchResolutionBMFontHook, cocos2d::CCLabelBMFont) {
         void visit() override {

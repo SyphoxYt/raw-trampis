@@ -59,16 +59,18 @@ if (-not $gitCmd) { throw "Git is required." }
 if (-not (Test-Path (Join-Path $env:WindowsSdkDir "Include"))) { throw "The Windows SDK headers were not found. Install the Windows 10/11 SDK through Visual Studio Build Tools." }
 New-Item -ItemType Directory -Force -Path $cache | Out-Null
 
-cmake -S $project -B $buildDir -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_MAKE_PROGRAM="$($ninjaCmd.Source)" -DCMAKE_C_COMPILER="$($clangCmd.Source)" -DCMAKE_CXX_COMPILER="$($clangCmd.Source)"
+cmake -S $project -B $buildDir -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_MAKE_PROGRAM="$($ninjaCmd.Source)" -DCMAKE_C_COMPILER="$($clangCmd.Source)" -DCMAKE_CXX_COMPILER="$($clangCmd.Source)" -DCMAKE_CXX_FLAGS="/GR- /EHsc" -DGEODE_DISABLE_PRECOMPILED_HEADERS=OFF
 if ($LASTEXITCODE -ne 0) { throw "CMake configure failed with exit code $LASTEXITCODE" }
-cmake --build $buildDir --target RawTrampis_PACKAGE --parallel 2
-if ($LASTEXITCODE -ne 0) { throw "Mod build/package failed with exit code $LASTEXITCODE" }
+cmake --build $buildDir --target RawTrampis --parallel 2
+if ($LASTEXITCODE -ne 0) { throw "Mod build failed with exit code $LASTEXITCODE" }
 
-$package = Get-ChildItem $buildDir -Filter "rawtrampis.mod.geode" -Recurse | Select-Object -First 1
-if (-not $package) { throw "Build completed but the .geode package was not found" }
-Write-Host "Built RawTrampis: $($package.FullName)"
+$package = Join-Path $buildDir "rawtrampis.mod.geode"
+& $cli package new $project --binary (Join-Path $buildDir "rawtrampis.mod.dll") (Join-Path $buildDir "rawtrampis.mod.lib") --output $package
+if ($LASTEXITCODE -ne 0) { throw "Geode package creation failed with exit code $LASTEXITCODE" }
+if (-not (Test-Path $package)) { throw "Build completed but the .geode package was not found" }
+Write-Host "Built RawTrampis: $package"
 $releasePackage = Join-Path $project "rawtrampis.mod.geode"
-Copy-Item -LiteralPath $package.FullName -Destination $releasePackage -Force
+Copy-Item -LiteralPath $package -Destination $releasePackage -Force
 Write-Host "Updated release package: $releasePackage"
 
 

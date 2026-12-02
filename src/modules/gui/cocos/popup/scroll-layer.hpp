@@ -4,14 +4,14 @@ namespace eclipse::gui::cocos {
     // taken from Object Workshop (a hybrid of robtops cocos and geode)
     class ScrollLayer : public CCScrollLayerExt, public CCScrollLayerExtDelegate {
     protected:
-        bool m_touchOutOfBoundary;
-        bool m_scrollWheelEnabled;
-        cocos2d::CCTouch* m_touchStart;
+        bool m_touchOutOfBoundary = false;
+        bool m_scrollWheelEnabled = true;
+        cocos2d::CCTouch* m_touchStart = nullptr;
         cocos2d::CCPoint m_touchStartPosition2;
         cocos2d::CCPoint m_touchPosition2;
-        bool m_touchMoved;
-        float m_touchLastY;
-        bool m_cancellingTouches;
+        bool m_touchMoved = false;
+        float m_touchLastY = 0.f;
+        bool m_cancellingTouches = false;
 
         void cancelAndStoleTouch(cocos2d::CCTouch*, cocos2d::CCEvent*);
         void checkBoundaryOfContent(float);

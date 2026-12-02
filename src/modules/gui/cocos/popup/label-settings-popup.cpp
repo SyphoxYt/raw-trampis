@@ -488,7 +488,7 @@ namespace eclipse::gui::cocos {
         scaleInput->setCallback([this](std::string const& text) {
             auto res = geode::utils::numFromString<float>(text);
             if (!res) { return; }
-            m_component->getSettings()->scale = res.unwrap();
+            m_component->getSettings()->scale = std::clamp(res.unwrap(), 0.f, 10.f);
             m_component->triggerEditCallback();
         });
         column2->addChild(scaleInput);

@@ -4,18 +4,37 @@
 #include <modules/hack/hack.hpp>
 
 #include <Geode/modify/GJBaseGameLayer.hpp>
-#ifdef GEODE_IS_WINDOWS
+#include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/PlayerObject.hpp>
-#endif
+#include <unordered_map>
 
 namespace eclipse::hacks::Level {
+    namespace {
+        std::unordered_map<cocos2d::CCParticleSystemQuad*, bool> s_originalParticleVisibility;
+
+        void applyParticleVisibility(cocos2d::CCParticleSystemQuad* particle, bool active, bool hide) {
+            if (!particle) return;
+            auto found = s_originalParticleVisibility.find(particle);
+            if (!active) {
+                if (found != s_originalParticleVisibility.end()) {
+                    particle->setVisible(found->second);
+                    s_originalParticleVisibility.erase(found);
+                }
+                return;
+            }
+            if (found == s_originalParticleVisibility.end())
+                found = s_originalParticleVisibility.emplace(particle, particle->isVisible()).first;
+            particle->setVisible(hide ? false : found->second);
+        }
+    }
+
     void onHideParticles(bool state) {
-        if (!state) return;
+        bool customParticlesHidden = state && config::get<bool>("level.noparticles.nocustomparticles", false);
+        bool miscParticlesHidden = state && config::get<bool>("level.noparticles.nomiscparticles", false);
+        bool portalParticlesHidden = state && config::get<bool>("level.noparticles.noportalparticles", false);
+        bool playerBurstsHidden = state && config::get<bool>("level.noparticles.noplayerbursts", false);
 
-        bool customParticlesEnabled = !config::get<bool>("level.noparticles.nocustomparticles", false);
-        bool miscParticlesEnabled = !config::get<bool>("level.noparticles.nomiscparticles", false);
-
-        if (customParticlesEnabled && miscParticlesEnabled)
+        if (state && !customParticlesHidden && !miscParticlesHidden && !portalParticlesHidden && !playerBurstsHidden)
             config::set("level.noparticles", false);
 
         auto* gjbgl = utils::get<GJBaseGameLayer>();
@@ -23,28 +42,27 @@ namespace eclipse::hacks::Level {
         if (!gjbgl) return;
 
         // ambient particles visible after entering a portal
-        if (gjbgl->m_glitterParticles)
-            gjbgl->m_glitterParticles->setVisible(miscParticlesEnabled);
+        applyParticleVisibility(gjbgl->m_glitterParticles, state, portalParticlesHidden);
 
         for (const auto& [name, array] : geode::cocos::CCDictionaryExt<gd::string, cocos2d::CCArray*>{gjbgl->m_particlesDict}) {
             for (const auto& particle : geode::cocos::CCArrayExt<cocos2d::CCParticleSystemQuad*>{array}) {
-                particle->setVisible(miscParticlesEnabled);
+                applyParticleVisibility(particle, state, miscParticlesHidden);
             }
         }
 
         for (const auto& [name, array] : geode::cocos::CCDictionaryExt<gd::string, cocos2d::CCArray*>{gjbgl->m_claimedParticles}) {
             for (const auto& particle : geode::cocos::CCArrayExt<cocos2d::CCParticleSystemQuad*>{array}) {
-                particle->setVisible(customParticlesEnabled);
+                applyParticleVisibility(particle, state, customParticlesHidden);
             }
         }
 
         for (const auto& particle : geode::cocos::CCArrayExt<cocos2d::CCParticleSystemQuad*>{gjbgl->m_unclaimedParticles}) {
-            particle->setVisible(customParticlesEnabled);
+            applyParticleVisibility(particle, state, customParticlesHidden);
         }
 
         for (const auto& [name, array] : geode::cocos::CCDictionaryExt<gd::string, cocos2d::CCArray*>{gjbgl->m_customParticles}) {
             for (const auto& particle : geode::cocos::CCArrayExt<cocos2d::CCParticleSystemQuad*>{array}) {
-                particle->setVisible(customParticlesEnabled);
+                applyParticleVisibility(particle, state, customParticlesHidden);
             }
         }
     }
@@ -56,12 +74,16 @@ namespace eclipse::hacks::Level {
             config::setIfEmpty("level.noparticles", false);
             config::setIfEmpty("level.noparticles.nomiscparticles", true);
             config::setIfEmpty("level.noparticles.nocustomparticles", false);
+            config::setIfEmpty("level.noparticles.noportalparticles", false);
+            config::setIfEmpty("level.noparticles.noplayerbursts", false);
 
             tab->addToggle("level.noparticles")->handleKeybinds()->setDescription()
                ->callback(onHideParticles)
                ->addOptions([](auto options) {
                    options->addToggle("level.noparticles.nomiscparticles")->setDescription();
                    options->addToggle("level.noparticles.nocustomparticles")->setDescription();
+                   options->addToggle("level.noparticles.noportalparticles")->setDescription();
+                   options->addToggle("level.noparticles.noplayerbursts")->setDescription();
                });
         }
 
@@ -73,6 +95,13 @@ namespace eclipse::hacks::Level {
     };
 
     REGISTER_HACK(NoParticles)
+
+    class $modify(NoParticlesLevelResetHook, PlayLayer) {
+        bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
+            s_originalParticleVisibility.clear();
+            return PlayLayer::init(level, useReplay, dontCreateObjects);
+        }
+    };
 
     class $modify(NoParticlesBGLHook, GJBaseGameLayer) {
         ENABLE_SAFE_HOOKS_ALL()
@@ -99,6 +128,7 @@ namespace eclipse::hacks::Level {
         }
 #endif
     };
+
 
 #ifdef GEODE_IS_WINDOWS
     // GJBaseGameLayer::playSpeedParticle is inlined on windows :broken_heart:

@@ -1,6 +1,66 @@
-# RawTrampis Pro v6.0.8
+# RawTrampis Pro v6.1.3
 
 RawTrampis Pro is Trampis’s customizable Geometry Dash 2.2081 / Geode 5.11.2 toolkit combining practice, gameplay, audio, creator, and personal **RAWTRAMPIS LIFE** career tracking in one mod.
+
+## v6.1.3
+
+### Fixed
+- StartPos switching now wins over a menu-toggle keybind collision, preventing the menu from opening when the same chord is used for both actions.
+- Long feature lists can scroll to their last entry; tabbed ImGui windows display scrollbars when needed, and the Cocos scroll layer starts with clean touch state.
+- The first-launch layout now measures windows within the visible height and automatically repairs saved positions with substantial overlap.
+- Delayed StartPos changes replace pending requests safely and check that the active level and StartPos are still valid before applying.
+- Label scale controls no longer clamp values to zero. Dragging, exact Ctrl-click entry, event scale/timing/easing, and label offsets now use explicit valid ranges.
+
+### Release maintenance
+- Updated v6.1.3 version metadata and all release documents. Replaced the publisher's fragile text searches with structured checks for document headers, changelog entries, release notes, package version, and package description.
+
+## v6.1.2
+
+### Added
+- Trail Cutting starts a new wave-trail segment at gravity changes.
+- Custom Background provides a menu background color control.
+- Load Audio to Memory preloads music while enabled; this trades memory use for reduced streaming.
+- Lock Delta sets a fixed simulation interval, with optional multi-step catch-up to real elapsed time.
+- Auto Music Sync checks the level clock on single-song levels and corrects drift above a configurable threshold.
+- All Passable now supports solid, hazard, slope, and other-object categories.
+- No Particles adds a player-burst category, and Classic Particles keeps particle emitters running while hiding newer bursts.
+- Added a Geode display selector for Windowed, Fullscreen, and Borderless Classic modes.
+
+### Fixed
+- Removed duplicate wave-trail updates on the first update.
+- Restored original collision flags for objects when All Passable or a category is turned off.
+
+### Release maintenance
+- Updated v6.1.2 metadata, docs, Life bundle, translations, and publisher validation. The build script packages without requiring a Geode install profile; the publisher has not been run.
+
+## v6.1.1
+
+- Added optional confirmation before quitting a level.
+- Added No Death X and No Playtest Zoom editor controls. No Playtest Zoom works even when the editor zoom-extension feature is off.
+- Added No Wave Trail with visibility restoration when disabled.
+- Classic Particles now hides 2.2 dash/swing burst emitters without stopping them, so the emitters remain reusable.
+- Added replay auto-save on level exit and a visible JSON/GDR/GDR2 import-convert action.
+- Added replay state/input count, Session Time, and run Jumps label variables.
+- Added a conservative Pointercrate-reference cheat-indicator mode and a separate Disable Cheats toggle. Indicator ruleset affects color only and never blocks gameplay.
+- Added independent portal and player-burst particle controls, and restored particle visibility when the parent No Particles option is turned off.
+- Auto Deafen can now require a configurable maximum number of deaths at its progress threshold. Death count persists across retries for the current level session; Practice Mode triggering has a separate option.
+- Added Hide Text Alerts to suppress Geometry Dash's in-game text alert popups.
+- Hardened Legacy Trail's point-count bound and Custom Wave Trail's polygon handling.
+- Bumped the settings-import prompt marker and synchronized release metadata and docs to v6.1.1.
+- Constrained the optional Globed dependency to the API-compatible 2.1.4–2.2.x range for the Geode 5.11.2 build.
+
+## v6.1.0
+
+- Stretched aspect modes now retain Geometry Dash's original vertical coordinate layout, use Exact Fit across the complete drawable viewport, and restore the original design size and policy when disabled.
+- Settings migration scans installed Geode menu save/config folders, including unloaded mods, and recognizes Mega Hack profile JSON by its structure. Compatible values are matched by key and type; unsupported settings are skipped. Existing installs receive a fresh v6.1.0 import prompt.
+- Frame Extrapolation predicts angular movement alongside player position and restores the true state before simulation and on disable/reset.
+- Refreshed release description, version labels, documentation, and publisher checks for v6.1.0. The publisher has not been run.
+
+## v6.0.9
+
+- Fixed stretch mode being reset by Geometry Dash viewport changes. The selected Exact Fit design resolution is now reapplied after those changes to keep the camera and viewport aligned.
+- Added 1280×960 and 1024×768 stretch modes.
+- Updated release metadata and documentation.
 
 ## v6.0.8
 
