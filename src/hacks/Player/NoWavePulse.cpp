@@ -29,6 +29,19 @@ namespace eclipse::hacks::Player {
     };
     REGISTER_HACK(NoWaveTrail)
 
+    class $hack(LegacyWaveTrail) {
+        void init() override {
+            config::setIfEmpty("player.legacywavetrail", false);
+            gui::MenuTab::find("tab.player")
+                ->addToggle("player.legacywavetrail")
+                ->handleKeybinds()
+                ->setDescription();
+        }
+
+        [[nodiscard]] const char* getId() const override { return "Legacy Wave Trail"; }
+    };
+    REGISTER_HACK(LegacyWaveTrail)
+
     class $hack(TrailCutting) {
         void init() override {
             config::setIfEmpty("player.trailcutting", false);
@@ -55,6 +68,8 @@ namespace eclipse::hacks::Player {
         void updateStroke(float dt) {
             HardStreak::updateStroke(dt);
             auto fields = m_fields.self();
+            // No Wave Trail hides the HardStreak overlay. Legacy Wave Trail has
+            // its own draw hook and must remain visible for its custom geometry.
             auto enabled = config::get<bool>("player.nowavetrail", false);
             if (enabled && !fields->hiddenByFeature) {
                 fields->originalVisible = isVisible();

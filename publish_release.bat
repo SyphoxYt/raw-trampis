@@ -83,7 +83,7 @@ if errorlevel 2 (
 echo.
 echo [2/4] Committing and pushing tracked changes to GitHub...
 git add -u
-rem Explicitly stage the complete v6.1.7 release set and this release's source changes.
+rem Explicitly stage the complete v6.1.8 release set and this release's source changes.
 git add -- README.md about.md changelog.md mod.json publish_release.bat validate_release.ps1 "%RELEASE_NOTES%"
 git add -- build.ps1 cmake/Translations.cmake src/hacks/Bot/MemoryPracticeFix.cpp src/hacks/Level/AutoDeafen.cpp local-translations/translations/en_US.lang.json local-translations/translations/ar_SA.lang.json
 git add -- src/hacks/Global/StretchResolution.cpp
@@ -93,6 +93,8 @@ git add -- src/modules/gui/imgui src/modules/gui/cocos/cocos.cpp
 git add -- src/hacks/Global/HideTextAlerts.cpp src/hacks/Global/SafeMode.hpp src/hacks/Level/AutoDeafen.hpp
 git add -- "%RELEASE_NOTES%" validate_release.ps1
 git add -- src/hacks/Global/CustomBackground.cpp src/hacks/Global/LoadAudioToMemory.cpp src/hacks/Global/LockDelta.cpp src/hacks/Level/AutoMusicSync.cpp
+git add -- src/hacks/Global/CBFToggle.cpp src/hacks/Player/NoWavePulse.cpp src/modules/gui/imgui/core/tab.cpp src/modules/gui/imgui/layouts/tabbed.cpp resources/translations/en_US.lang.json local-translations/translations/en_US.lang.json CMakeLists.txt life-ui/CMakeLists.txt life-ui/qml/components/LiquidSidebar.qml life-ui/src/LifeBackend.cpp
+git add -- src/hacks/Player/LegacyWaveTrail.cpp
 git diff --cached --quiet
 if errorlevel 1 (
     git commit -m "Release %VERSION%"

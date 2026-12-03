@@ -28,7 +28,13 @@ namespace eclipse::gui::imgui {
         // Load saved window states
         {
             auto windowStates = config::get("windows", std::vector<matjson::Value>());
-            m_needsInitialStack = windowStates.empty() && config::get<"menu.stackWindows", bool>(true);
+            // Versioned one-time layout migration: first launch after this
+            // update uses the exact same placement algorithm as Auto Sort,
+            // even when an older release left apparently-valid positions.
+            // Use a fresh migration key so installs that already ran the
+            // original v6.1.8 layout migration get the corrected Auto Sort
+            // behavior once as well.
+            m_needsInitialStack = !config::get<bool>("menu.initialAutoSort.v618-fix1", false);
             for (auto &windowState: windowStates) {
                 auto title = windowState["title"].as<std::string>().unwrapOrDefault();
                 auto window = std::ranges::find_if(m_windows, [&title](Window const& w) {
@@ -41,7 +47,9 @@ namespace eclipse::gui::imgui {
             }
         }
 
-        m_preloadStep = config::get("menu.animateWindows", true) ? 0 : 2;
+        // Even with window animations disabled, measure all panels once before
+        // the first display so Auto Sort uses their real sizes on migration.
+        m_preloadStep = (config::get("menu.animateWindows", true) || m_needsInitialStack) ? 0 : 2;
     }
 
     bool TabbedLayout::shouldRender() const {
@@ -105,12 +113,16 @@ namespace eclipse::gui::imgui {
                             }
                         }
                     }
-                    if (hasCorruptedPosition || hasOverlappingWindows || m_needsInitialStack) {
-                        for (auto& [window, target] : getStackedPositions()) {
-                            window->setPosition(target);
-                            window->setDrawPosition(target);
+                    if (screenSize.x > 0.f && screenSize.y > 0.f &&
+                        (hasCorruptedPosition || hasOverlappingWindows || m_needsInitialStack)) {
+                        bool const completedInitialSort = m_needsInitialStack;
+                        // Call the exact same operation as the Auto Sort Tabs
+                        // button so first launch cannot drift from its layout.
+                        resetWindowPositions();
+                        if (completedInitialSort) {
+                            config::set("menu.initialAutoSort.v618-fix1", true);
+                            config::save();
                         }
-                        m_needsInitialStack = false;
                     }
                 }
                 m_preloadStep = 1;
@@ -163,8 +175,11 @@ namespace eclipse::gui::imgui {
         // manually dragged windows snap back as soon as the mouse is released.
         auto isDragging = config::getTemp<"draggingWindow">(false);
         if (m_needsInitialStack && m_actions.empty() && !isDragging) {
-            stackWindows();
-            m_needsInitialStack = false;
+            // Fallback for a display size that was unavailable during the
+            // hidden measurement pass. Still share the button's exact path.
+            resetWindowPositions();
+            config::set("menu.initialAutoSort.v618-fix1", true);
+            config::save();
         }
 
         // Persist a completed move immediately, not only when the menu closes.

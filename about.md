@@ -1,6 +1,22 @@
-# RawTrampis Pro v6.1.7
+# RawTrampis Pro v6.1.8
 
 RawTrampis Pro is Trampis’s customizable Geometry Dash 2.2081 / Geode 5.11.2 toolkit combining gameplay, creator, replay, interface, and RAWTRAMPIS LIFE career tracking.
+
+## v6.1.8
+
+### Added
+- **Legacy Wave Trail:** draw the classic 2.1 wave path directly with RawTrampis' integrated renderer, including offset-path and crossing fixes. No separate mod is required.
+- **CBF Extrapolate:** expose an in-menu toggle below Frame Extrapolation when the optional `square3ang.cbfextrapolate` v2.4.0+ module is installed.
+- **Click Between Frames settings:** move Click Between Frames into the Player tab and place Click Between Steps in its expandable settings.
+
+### Fixed
+- On the first launch after this update, arrange tabs with the same placement algorithm used by Auto Sort and save the result.
+- Corrected first-launch sorting to call the exact same reset routine as Auto Sort Tabs, including installs that already opened an earlier v6.1.8 build.
+- Set the default Cheat Indicator scale to 1.0 and migrate the old 0.5 default once while preserving other custom scale values.
+- Restore native mouse-wheel scrolling for long ImGui tab contents without showing the scrollbar.
+
+### Release
+- Synced package metadata, source and Life versions, visible labels, README, About, changelog, release notes, and publisher staging to v6.1.8. This is a local test build and is not published.
 
 ## v6.1.7
 

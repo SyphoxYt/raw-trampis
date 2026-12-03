@@ -360,7 +360,17 @@ namespace eclipse::hacks::Labels {
             auto tab = gui::MenuTab::find("tab.labels");
             config::setIfEmpty("labels.visible", true);
             config::setIfEmpty("labels.cheat-indicator.endscreen", true);
-            config::setIfEmpty("labels.cheat-indicator.scale", 1.0f);
+            constexpr std::string_view indicatorScaleKey = "labels.cheat-indicator.scale";
+            constexpr std::string_view indicatorScaleMigrationKey = "labels.cheat-indicator.default-scale-v618-fix1";
+            if (!config::get<bool>(indicatorScaleMigrationKey, false)) {
+                auto savedScale = config::get<double>(indicatorScaleKey, 1.0);
+                // 0.5 was the old default. Move that legacy default to 1.0
+                // while leaving any other custom scale untouched.
+                if (!config::has(indicatorScaleKey) || savedScale == 0.5f)
+                    config::set(indicatorScaleKey, 1.0f);
+                config::set(indicatorScaleMigrationKey, true);
+                config::save();
+            }
             config::setIfEmpty("labels.cheat-indicator.opacity", 0.35f);
             config::setIfEmpty("labels.cheat-indicator.ruleset", 0);
 

@@ -1,6 +1,22 @@
 # RawTrampis Pro — Release History
 
-This changelog records the project’s user-visible changes from v1.0.0 through v6.1.7. Changes are grouped by category for quick scanning.
+This changelog records the project’s user-visible changes from v1.0.0 through v6.1.8. Changes are grouped by category for quick scanning.
+
+## v6.1.8 — Tab Layout, Scrolling, and Wave/CBF Options
+
+### Added
+- **Legacy Wave Trail renderer:** integrate the Wave Trail Draw Fix path geometry into RawTrampis. It now draws the legacy trail directly, fixes common path crossings, respects the current trail color/size/pulse, and needs no separate mod.
+- **CBF Extrapolate toggle:** add a Global toggle beneath Frame Extrapolation when the optional `square3ang.cbfextrapolate` v2.4.0+ module is available. The control drives that module's own soft-toggle setting and uses its beta implementation.
+- **Click Between Frames settings:** place Click Between Frames in Player and move Click Between Steps into its expandable settings; remove the standalone Global Click Between Steps entry.
+
+### Fixed
+- **First-launch tab layout:** on the first launch after upgrading, apply and save the same stack positions as Auto Sort even when prior-version positions appear valid. The one-time migration preserves later manual layouts.
+- **First-launch layout correction:** invoke the exact same reset routine as the Auto Sort Tabs button, and use a new migration marker so existing v6.1.8 installs receive the corrected layout once.
+- **Cheat Indicator default size:** set the default to 1.0; migrate a saved legacy default of 0.5 once and retain other custom sizes.
+- **Tab wheel input:** use ImGui's native child scrolling while keeping the scrollbar hidden. This removes the manual parent-hover wheel routing that could lose scroll input in Level and other long tabs.
+
+### Release metadata
+- Updated mod and Life bundle version labels, description, README, About, detailed changelog, release notes, and publisher staging to v6.1.8. This is for local testing; it has not been published.
 
 ## v6.1.7 — Auto Deafen StartPos Safeguards
 

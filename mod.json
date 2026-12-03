@@ -6,7 +6,7 @@
     "android": "2.2081",
     "ios": "2.2081"
   },
-  "version": "v6.1.7",
+  "version": "v6.1.8",
   "id": "rawtrampis.mod",
   "name": "RawTrampis",
   "links": {
@@ -27,7 +27,7 @@
   "developers": [
     "Trampis"
   ],
-  "description": "RawTrampis Pro v6.1.7 improves Auto Deafen StartPos safety, groups StartPos rules under Auto Deafen settings, and restores the configured deafen chord immediately when a failed attempt is detected. Includes gameplay, creator, replay, stretched-resolution, Frame Extrapolation, interface, and Qt 6.8.3 QML Life features.",
+  "description": "RawTrampis Pro v6.1.8 adds first-launch Auto Sort layout, reliable tab scrolling, an integrated classic Legacy Wave Trail renderer, Click Between Frames settings, and optional CBF Extrapolate controls. Includes gameplay, creator, replay, stretched-resolution, interface, and Qt 6.8.3 QML Life features.",
   "early-load": true,
   "resources": {
     "files": [
@@ -58,6 +58,10 @@
     },
     "dankmeme.globed2": {
       "version": ">=2.1.4",
+      "required": false
+    },
+    "square3ang.cbfextrapolate": {
+      "version": ">=v2.4.0",
       "required": false
     }
   },

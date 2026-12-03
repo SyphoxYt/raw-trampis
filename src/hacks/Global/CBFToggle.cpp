@@ -6,74 +6,114 @@
 
 #include <Geode/modify/GameManager.hpp>
 
-namespace eclipse::hacks::Global {
+namespace eclipse::hacks::Player {
     class $hack(CBFToggle) {
+        geode::Mod* m_cbf = nullptr;
+        gui::ToggleComponent* m_toggle = nullptr;
+
         void init() override {
-            auto tab = gui::MenuTab::find("tab.global");
-
-            tab->addToggle("global.clickbetweensteps")
-               ->handleKeybinds()
-               ->setDescription()
-               ->callback([](bool v) {
-                   utils::get<GameManager>()->setGameVariable(GameVar::ClickBetweenSteps, v);
-                   if (auto gl = utils::get<GJBaseGameLayer>()) {
-                       gl->m_clickBetweenSteps = v;
-                   }
-               })
-               ->disableSaving();
-
-            tab->addToggle("global.clickonsteps")
-               ->handleKeybinds()
-               ->setDescription()
-               ->callback([](bool v) {
-                   utils::get<GameManager>()->setGameVariable(GameVar::ClickOnSteps, v);
-                   if (auto gl = utils::get<GJBaseGameLayer>()) {
-                       gl->m_clickOnSteps = v;
-                   }
-               })
-               ->disableSaving();
+            config::setTemp("syzzi.click_between_frames.toggle", false);
+            gui::MenuTab::find("tab.global")->addToggle("global.clickonsteps")
+                ->handleKeybinds()
+                ->setDescription()
+                ->callback([](bool enabled) {
+                    utils::get<GameManager>()->setGameVariable(GameVar::ClickOnSteps, enabled);
+                    if (auto* layer = utils::get<GJBaseGameLayer>())
+                        layer->m_clickOnSteps = enabled;
+                })
+                ->disableSaving();
+            m_toggle = gui::MenuTab::find("tab.player")
+                ->addToggle("player.click-between-frames", "syzzi.click_between_frames.toggle");
+            m_toggle->handleKeybinds()->setDescription("Requires the Click Between Frames mod.")
+                ->callback([this](bool enabled) {
+                    if (m_cbf) {
+                        m_cbf->setSettingValue<bool>("soft-toggle", !enabled);
+                    } else {
+                        config::setTemp("syzzi.click_between_frames.toggle", false);
+                        if (enabled)
+                            geode::Notification::create("Install Click Between Frames to use this option", geode::NotificationIcon::Warning)->show();
+                    }
+                })
+                ->disableSaving();
+            m_toggle->addOptions([](gui::MenuTab* options) {
+                options->addToggle("global.clickbetweensteps")
+                    ->handleKeybinds()
+                    ->setDescription()
+                    ->callback([](bool enabled) {
+                        utils::get<GameManager>()->setGameVariable(GameVar::ClickBetweenSteps, enabled);
+                        if (auto* layer = utils::get<GJBaseGameLayer>())
+                            layer->m_clickBetweenSteps = enabled;
+                    })
+                    ->disableSaving();
+            });
         }
 
         void lateInit() override {
-            auto GM = utils::get<GameManager>();
-            config::setTemp("global.clickbetweensteps", GM->getGameVariable(GameVar::ClickBetweenSteps));
-            config::setTemp("global.clickonsteps", GM->getGameVariable(GameVar::ClickOnSteps));
+            m_cbf = geode::Loader::get()->getLoadedMod("syzzi.click_between_frames");
+            if (!m_cbf) return;
 
-            auto cbf = geode::Loader::get()->getLoadedMod("syzzi.click_between_frames");
-            if (!cbf) return; // mod not loaded
+            listenForSettingChanges<bool>("soft-toggle", [](bool disabled) {
+                bool enabled = !disabled;
+                config::setTemp("syzzi.click_between_frames.toggle", enabled);
+                labels::VariableManager::get().setVariable("cbf", enabled);
+            }, m_cbf);
 
-            auto tab = gui::MenuTab::find("tab.global");
-            tab->addToggle("global.click-between-frames", "syzzi.click_between_frames.toggle")
-               ->handleKeybinds()
-               ->setDescription()
-               ->callback([cbf](bool v) {
-                   // soft-toggle means disable if true, so we invert the value
-                   cbf->setSettingValue<bool>("soft-toggle", !v);
-               })->disableSaving();
-
-            listenForSettingChanges<bool>("soft-toggle", [](bool v) {
-                config::setTemp("syzzi.click_between_frames.toggle", !v);
-                labels::VariableManager::get().setVariable("cbf", !v);
-            }, cbf);
-
-            bool isCBF = !cbf->getSettingValue<bool>("soft-toggle");
-            config::setTemp("syzzi.click_between_frames.toggle", isCBF);
-            labels::VariableManager::get().setVariable("cbf", isCBF);
+            bool enabled = !m_cbf->getSettingValue<bool>("soft-toggle");
+            config::setTemp("syzzi.click_between_frames.toggle", enabled);
+            config::setTemp("global.clickbetweensteps", utils::get<GameManager>()->getGameVariable(GameVar::ClickBetweenSteps));
+            config::setTemp("global.clickonsteps", utils::get<GameManager>()->getGameVariable(GameVar::ClickOnSteps));
+            labels::VariableManager::get().setVariable("cbf", enabled);
         }
 
         [[nodiscard]] const char* getId() const override { return "Click Between Frames"; }
     };
 
     REGISTER_HACK(CBFToggle)
+}
+
+namespace eclipse::hacks::Global {
+    class $hack(CBFExtrapolateToggle) {
+        geode::Mod* m_cbfExtrapolate = nullptr;
+
+        void init() override {
+            config::setTemp("square3ang.cbfextrapolate.toggle", false);
+            gui::MenuTab::find("tab.global")
+                ->addToggle("global.cbf-extrapolate", "square3ang.cbfextrapolate.toggle")
+                ->handleKeybinds()
+                ->setDescription()
+                ->callback([this](bool enabled) {
+                    if (m_cbfExtrapolate) {
+                        m_cbfExtrapolate->setSettingValue<bool>("soft-toggle", !enabled);
+                    } else if (enabled) {
+                        geode::Notification::create("Install CBF Extrapolate v2.4.0+ to use this option", geode::NotificationIcon::Warning)->show();
+                    }
+                })
+                ->disableSaving();
+        }
+
+        void lateInit() override {
+            m_cbfExtrapolate = geode::Loader::get()->getLoadedMod("square3ang.cbfextrapolate");
+            if (!m_cbfExtrapolate) return;
+
+            listenForSettingChanges<bool>("soft-toggle", [](bool disabled) {
+                config::setTemp("square3ang.cbfextrapolate.toggle", !disabled);
+            }, m_cbfExtrapolate);
+            config::setTemp("square3ang.cbfextrapolate.toggle", !m_cbfExtrapolate->getSettingValue<bool>("soft-toggle"));
+        }
+
+        [[nodiscard]] const char* getId() const override { return "CBF Extrapolate"; }
+        [[nodiscard]] int32_t getPriority() const override { return -12; }
+    };
+
+    REGISTER_HACK(CBFExtrapolateToggle)
 
     class $modify(CBSCOSGMHook, GameManager) {
         void setGameVariable(char const* key, bool value) {
             GameManager::setGameVariable(key, value);
-            if (strcmp(key, GameVar::ClickBetweenSteps) == 0) {
+            if (strcmp(key, GameVar::ClickBetweenSteps) == 0)
                 config::setTemp("global.clickbetweensteps", value);
-            } else if (strcmp(key, GameVar::ClickOnSteps) == 0) {
+            else if (strcmp(key, GameVar::ClickOnSteps) == 0)
                 config::setTemp("global.clickonsteps", value);
-            }
         }
     };
 }
