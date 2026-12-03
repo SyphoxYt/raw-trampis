@@ -326,4 +326,20 @@ namespace eclipse::gui::imgui {
             m_actions.push_back(window->animateTo(target, duration, easing, true));
         }
     }
+
+    void TabbedLayout::resetWindowPositions() {
+        m_actions.clear();
+        for (auto& [window, target] : getStackedPositions()) {
+            window->setPosition(target);
+            window->setDrawPosition(target);
+            window->restorePositionOnNextDraw();
+        }
+
+        std::vector<matjson::Value> windowStates;
+        windowStates.reserve(m_windows.size());
+        for (auto& window : m_windows) windowStates.push_back(window);
+        config::set("windows", std::move(windowStates));
+        config::save();
+        m_needsInitialStack = false;
+    }
 }

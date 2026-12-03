@@ -264,7 +264,10 @@ namespace eclipse::gui::imgui {
         // Display size is stable for nearly every frame. Avoid rewriting the
         // temporary config map continuously; refresh only when resolution changes.
         static float lastScale = -1.f;
-        if (scale != lastScale) {
+        if (displaySize.x > 0.f && displaySize.y > 0.f) {
+            scale = std::max(0.5f, scale);
+        }
+        if (displaySize.x > 0.f && displaySize.y > 0.f && scale != lastScale) {
             config::setTemp("ui.scale", scale);
             lastScale = scale;
         }
@@ -303,6 +306,15 @@ namespace eclipse::gui::imgui {
     }
 
     void ImGuiRenderer::shutdown() {
+        // Do not carry transient interaction state across renderer changes.
+        // Pending ImGui popups/after-frame actions belong to the old context.
+        m_isOpened = false;
+        m_insideDraw = false;
+        m_runAfterDrawingQueue.clear();
+        m_popups.clear();
+        ImGuiCocos::get().setInputMode(ImGuiCocos::InputMode::Default);
+        ImGuiCocos::get().setVisible(false);
+        utils::updateCursorState(false);
         ImGuiCocos::get().destroy();
         s_initialized = false;
     }

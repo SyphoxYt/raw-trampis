@@ -1,20 +1,29 @@
-# RawTrampis Pro v6.1.4
+# RawTrampis Pro v6.1.6
 
-RawTrampis Pro is Trampis’s Geometry Dash 2.2081 / Geode 5.11.2 practice, gameplay, career-tracking, and interface toolkit. It includes stretched-aspect modes, RAWTRAMPIS LIFE (`Ctrl+N`) built with Qt 6.8.3 + QML, gameplay and creator tools, replay utilities, Frame Extrapolation, and MegaHack-compatible settings import.
+RawTrampis Pro is Trampis’s Geometry Dash 2.2081 / Geode 5.11.2 gameplay, creator, replay, customization, and career-tracking toolkit. It includes RAWTRAMPIS LIFE built with Qt 6.8.3 + QML, stretched-aspect modes, MegaHack-compatible settings import, Frame Extrapolation, and a configurable ImGui interface.
 
-## v6.1.4 changes
+## v6.1.6 changes
 
 ### Fixed
-- **Level tab scrolling:** hid the distracting black scrollbar thumb while retaining mouse-wheel scrolling through long tabs and settings lists.
-- **RAWTRAMPIS LIFE closing:** X now closes the Life panel from Geometry Dash’s key event path, and Ctrl+N correctly reverses a close animation instead of leaving the panel stuck open.
-- **Version display:** corrected the RawTrampis menu label and Life label to show v6.1.4.
-
-### Changed
-- **Smart StartPos settings:** moved Auto Deafen’s per-StartPos rule controls into Smart StartPos options. Enable the rule set there, then open individual rules to configure their StartPos and deafen percentages.
-- **Independent death-limited Auto Deafen:** the optional death-limited trigger now has its own maximum-deaths and progress-percent settings. It is an additional trigger; the ordinary Auto Deafen threshold remains independent. Deaths include at most one Noclip collision per attempt.
+- **Renderer switching:** defer renderer changes until the active setting callback finishes, and fully destroy the previous renderer before creating the next one. This prevents duplicate or stale UI after switching between ImGui and Cocos.
+- **Cocos popup cleanup:** detach popup references before removing their nodes, preventing teardown callbacks from re-entering cleanup with stale pointers.
+- **ImGui state cleanup:** clear pending popups and deferred actions, close the menu, restore default input handling, and reset cursor state when ImGui shuts down.
 
 ### Release consistency
-- Synchronized source and Life project versions, package metadata, displayed version, README, About, changelog, release notes, and publisher staging to v6.1.4. The publisher was not run and nothing was uploaded.
+- Updated package, source, Life UI version labels, description, README, About, detailed changelog, release notes, and publisher staging to v6.1.6. Built for local testing; not published.
+
+## v6.1.5 changes
+
+### Fixed
+- **Label settings crash:** keep ImGui separator thickness valid after DPI scaling, preventing the assertion when opening label settings. Zero-sized display updates no longer overwrite the last valid DPI scale.
+- **Level and long-tab scrolling:** route mouse-wheel input directly to the hovered tab content while keeping the scrollbar hidden. Scrolling no longer depends on the scrollbar thumb or a fractional wheel event reaching the correct overlapping window.
+
+### Added
+- **Auto Sort Tabs:** restore all tab windows to the default organized layout from the RawTrampis tab. The action saves the restored positions for the next launch.
+- **New RawTrampis logo:** use the supplied gradient RT logo as the mod icon.
+
+### Release consistency
+- Synchronized the mod and Life bundle, version labels, description, README, About, detailed changelog, release notes, and publisher staging to v6.1.5. Nothing was published.
 
 ## v6.1.2 changes
 

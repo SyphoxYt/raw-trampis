@@ -37,16 +37,15 @@ namespace eclipse::gui::cocos {
     void CocosRenderer::shutdown(bool noCleanup) {
         // user closed the popup, but keybind wasn't triggerred, meaning we need to save the config here
         if (noCleanup) config::save();
-        auto popups = std::move(m_extraPopups);
+        auto popups = std::exchange(m_extraPopups, {});
+        auto* popup = std::exchange(m_popup, nullptr);
         for (auto popup : popups) {
-            if (popup)
+            if (popup && popup->getParent())
                 popup->removeFromParentAndCleanup(true);
         }
-        if (!m_popup) return;
-        if (!noCleanup)
-            m_popup->removeFromParentAndCleanup(true);
-        m_popup = nullptr;
-        utils::updateCursorState(isToggled());
+        if (popup && !noCleanup && popup->getParent())
+            popup->removeFromParentAndCleanup(true);
+        utils::updateCursorState(false);
     }
 
     bool CocosRenderer::isPartOfPopup(cocos2d::CCNode* node) const {

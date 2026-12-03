@@ -1,5 +1,6 @@
 #include "manager.hpp"
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <modules/config/config.hpp>
 #include <modules/gui/imgui/imgui.hpp>
@@ -311,6 +312,7 @@ namespace eclipse::gui {
         } else {
             GEODE_MACOS(ret /= geode::utils::getDisplayFactor();)
         }
+        if (!std::isfinite(ret) || ret < 0.5f) return 0.5f;
         return ret;
     }
 

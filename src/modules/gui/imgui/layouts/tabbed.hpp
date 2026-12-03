@@ -20,6 +20,7 @@ namespace eclipse::gui::imgui {
         static ImVec2 randomWindowPosition(Window const& window);
         std::vector<std::pair<Window*, ImVec2>> getStackedPositions();
         void stackWindows();
+        void resetWindowPositions();
 
     private:
         std::vector<Window> m_windows;

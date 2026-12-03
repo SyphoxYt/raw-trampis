@@ -1,6 +1,31 @@
 # RawTrampis Pro — Release History
 
-This changelog records the project’s user-visible changes from v1.0.0 through v6.1.4. Changes are grouped by category for quick scanning.
+This changelog records the project’s user-visible changes from v1.0.0 through v6.1.6. Changes are grouped by category for quick scanning.
+
+## v6.1.6 — Stable ImGui/Cocos Renderer Switching
+
+### Fixed
+- **Deferred renderer changes:** switching menu style from the Cocos popup no longer destroys that popup inside its own setting callback. The requested renderer is applied on the main thread after the callback stack unwinds.
+- **Deterministic renderer selection:** `Engine::setRenderer` now honors the requested renderer type instead of re-reading the setting, avoiding stale-setting races during rapid changes.
+- **Clean Cocos teardown:** popup pointers are cleared before node removal, extra modal nodes are detached safely, and cursor state is restored during renderer shutdown.
+- **Clean ImGui teardown:** pending ImGui popups and after-frame actions are discarded with the old context; the menu closes and input/cursor state returns to normal before another renderer is initialized.
+
+### Release metadata
+- Updated source and Life versions, visible Life labels, package description, README, About, changelog, release notes, and publisher staging to v6.1.6. Built and installed locally for testing; not published.
+
+## v6.1.5 — Label Stability, Scrolling, and Layout Recovery
+
+### Fixed
+- **Label Settings assertion:** ImGui truncates style sizes during DPI scaling. At common scales this made `SeparatorSize` zero and caused an assertion when the Label Settings popup drew its separator. The theme now enforces a valid minimum separator thickness.
+- **DPI edge case:** zero-sized/minimized display frames no longer replace the last valid DPI scale with zero, and computed global scale is constrained to a finite usable value.
+- **Level tab scrolling:** wheel input now scrolls the hovered tab content directly while leaving the scrollbar hidden. A consistent pixel step avoids tiny fractional movement or wheel events being lost behind a neighboring floating window.
+
+### Added
+- **Auto Sort Tabs:** a RawTrampis-tab action restores the default automatically organized positions, cancels in-flight window animations, and saves the repaired positions to the user's layout.
+- **Branding:** replace the package icon with the supplied gradient RT logo.
+
+### Release and publisher
+- Bumped source, package, and Life bundle metadata and labels to v6.1.5. Updated the description, README, About, release notes, and publisher staging. The release was built locally for testing; it was not published.
 
 ## v6.1.4 — Level Navigation, Smart StartPos, and Auto Deafen
 

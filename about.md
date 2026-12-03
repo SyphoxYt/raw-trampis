@@ -1,20 +1,29 @@
-# RawTrampis Pro v6.1.4
+# RawTrampis Pro v6.1.6
 
-RawTrampis Pro is Trampis’s customizable Geometry Dash 2.2081 / Geode 5.11.2 toolkit combining gameplay, creator, replay, customization, and RAWTRAMPIS LIFE career tracking.
+RawTrampis Pro is Trampis’s customizable Geometry Dash 2.2081 / Geode 5.11.2 toolkit combining gameplay, creator, replay, interface, and RAWTRAMPIS LIFE career tracking.
 
-## v6.1.4
+## v6.1.6
 
 ### Fixed
-- Long Level-tab pages now scroll with the mouse wheel without showing the black draggable scrollbar.
-- RAWTRAMPIS LIFE closes through X and Ctrl+N, including reversing an in-progress close animation.
-- Corrected the menu and Life version labels to v6.1.4.
+- Renderer changes now wait until the active settings callback finishes and fully tear down the previous menu renderer before initializing the next one, preventing duplicated UI after switching between ImGui and Cocos.
+- Cocos popup cleanup now clears stored node pointers before removal, avoiding reentrant teardown with stale state.
+- ImGui shutdown clears old popup/action state, restores normal input and cursor behavior, and closes the old menu before the next renderer starts.
 
-### Changed
-- Moved Auto Deafen’s StartPos rules into Smart StartPos options, where the master rule toggle and each rule’s settings are grouped together.
-- Made the death-limited Auto Deafen trigger independent of the regular percentage trigger. It has a configurable maximum attempt-death count and its own trigger percentage.
+### Release
+- Updated the mod, Life UI, release description, documentation, and publisher staging to v6.1.6. This build is for local testing and has not been published.
+
+## v6.1.5
+
+### Fixed
+- Fixed the Label Settings ImGui assertion by enforcing a nonzero separator size after DPI scaling and preserving a valid scale through zero-sized display updates.
+- Improved mouse-wheel scrolling through long tabs, including Level, while keeping the draggable scrollbar hidden.
+
+### Added
+- Added **Auto Sort Tabs** to restore and persist the default organized positions of tab windows.
+- Replaced the mod icon with the supplied gradient RT logo.
 
 ### Release maintenance
-- Synchronized project/package/Life versions, descriptions, README, About page, detailed changelog, release notes, and publisher staging to v6.1.4. The release was built locally for testing; it was not published.
+- Synchronized source/package/Life versions, descriptions, README, About, changelog, release notes, and publisher staging to v6.1.5. The local package is for testing and was not published.
 
 ## v6.1.2
 

@@ -200,6 +200,11 @@ namespace eclipse::gui::imgui {
         style.WindowMinSize = ImVec2(32, 32);
         style.DisplayWindowPadding = ImVec2(0, 0);
         style.ScaleAllSizes(tm->getGlobalScale());
+        // ImGui's ScaleAllSizes truncates sub-pixel values. At common DPI
+        // scales this turns SeparatorSize into zero, and opening Label
+        // Settings then asserts on its first Separator().
+        style.SeparatorSize = std::max(1.f, style.SeparatorSize);
+        style.SeparatorTextBorderSize = std::max(1.f, style.SeparatorTextBorderSize);
 
         // Base colors
         auto& colors = style.Colors;

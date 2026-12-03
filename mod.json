@@ -6,7 +6,7 @@
     "android": "2.2081",
     "ios": "2.2081"
   },
-  "version": "v6.1.4",
+  "version": "v6.1.6",
   "id": "rawtrampis.mod",
   "name": "RawTrampis",
   "links": {
@@ -27,7 +27,7 @@
   "developers": [
     "Trampis"
   ],
-  "description": "RawTrampis Pro v6.1.4 improves Level tab scrolling, groups per-StartPos Auto Deafen rules under Smart StartPos, and adds a separate death-limited Auto Deafen trigger with its own progress threshold. It fixes RAWTRAMPIS LIFE closing with X and Ctrl+N, corrects the in-menu version label, and retains the v6.1.3 Geode loading, startup stability, gameplay, creator, replay, stretched resolution, Frame Extrapolation, and Qt 6.8.3 QML Life features.",
+  "description": "RawTrampis Pro v6.1.6 fixes duplicate and unstable UI when switching between ImGui and Cocos by deferring renderer changes until callbacks finish and clearing stale renderer state. Includes gameplay, creator, replay, stretched-resolution, Frame Extrapolation, Auto Deafen, and Qt 6.8.3 QML Life features.",
   "early-load": true,
   "resources": {
     "files": [

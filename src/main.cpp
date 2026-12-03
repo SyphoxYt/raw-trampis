@@ -42,7 +42,10 @@
 #include <modules/gui/components/input-text.hpp>
 #include <modules/gui/components/label.hpp>
 #include <modules/gui/components/toggle.hpp>
+#include <modules/gui/components/float-toggle.hpp>
 #include <modules/gui/imgui/animation/easing.hpp>
+#include <modules/gui/imgui/imgui.hpp>
+#include <modules/gui/imgui/layouts/tabbed.hpp>
 
 using namespace eclipse;
 
@@ -84,6 +87,12 @@ static bool applySearchToComponent(gui::Component* component, std::string const&
     bool descendantMatch = false;
     if (component->getType() == gui::ComponentType::Toggle) {
         if (auto* options = static_cast<gui::ToggleComponent*>(component)->getOptions()) {
+            for (auto const& child : options->getComponents()) {
+                descendantMatch = applySearchToComponent(child.get(), query, inheritedMatch || ownMatch) || descendantMatch;
+            }
+        }
+    } else if (component->getType() == gui::ComponentType::FloatToggle) {
+        if (auto* options = static_cast<gui::FloatToggleComponent*>(component)->getOptions()) {
             for (auto const& child : options->getComponents()) {
                 descendantMatch = applySearchToComponent(child.get(), query, inheritedMatch || ownMatch) || descendantMatch;
             }
@@ -576,6 +585,16 @@ $on_mod(Loaded) {
             searchInput->setValue("");
             searchInput->triggerCallback("");
         })->setDescription();
+        tab->addButton("rawtrampis.sort-tabs")->callback([] {
+            auto* renderer = imgui::ImGuiRenderer::get();
+            auto* layout = renderer ? dynamic_cast<imgui::TabbedLayout*>(renderer->getLayout().get()) : nullptr;
+            if (!layout) {
+                geode::Notification::create("Auto Sort Tabs requires the Tabbed menu layout", geode::NotificationIcon::Warning)->show();
+                return;
+            }
+            layout->resetWindowPositions();
+            geode::Notification::create("Tabs returned to the default layout", geode::NotificationIcon::Info)->show();
+        })->setDescription()->setFlags(ComponentFlags::DisableCocos);
         tab->addButton("rawtrampis.reset-theme")->callback([availableThemes = ThemeManager::listAvailableThemes()] {
             auto it = std::ranges::find_if(availableThemes, [](ThemeMeta const& theme) {
                 return theme.path.filename() == "rawtrampis-blue.json";
@@ -838,9 +857,12 @@ $on_mod(Loaded) {
     );
 
     geode::listenForSettingChanges<std::string>("menu-style", [](std::string const& style) {
-        gui::Engine::get().setRenderer(
-            style == "ImGui" ? gui::RendererType::ImGui : gui::RendererType::Cocos2d
-        );
+        auto renderer = style == "ImGui" ? gui::RendererType::ImGui : gui::RendererType::Cocos2d;
+        // The setting can change from inside the Cocos popup itself. Defer
+        // destruction until after the setting callback/event stack unwinds.
+        geode::queueInMainThread([renderer] {
+            gui::Engine::get().setRenderer(renderer);
+        });
     });
 
     geode::listenForSettingChanges<std::string>("display-mode", applyDisplayMode);

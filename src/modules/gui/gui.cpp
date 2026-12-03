@@ -212,14 +212,18 @@ namespace eclipse::gui {
     MenuTab* MenuTab::find(std::string_view name) { return &Engine::get().findTab(name); }
 
     void Engine::setRenderer(RendererType type) {
-        // technical debt: think about how to better handle renderer switching
-        type = geode::getMod()->getSettingValue<std::string>("menu-style") == "ImGui"
-            ? RendererType::ImGui
-            : RendererType::Cocos2d;
+        if (type != RendererType::ImGui && type != RendererType::Cocos2d)
+            return;
 
         auto tm = ThemeManager::get();
         if (m_renderer && type == m_renderer->getType()) return;
-        if (m_renderer) m_renderer->shutdown();
+        if (m_renderer) {
+            // Tear down the old renderer completely before constructing the
+            // next one. In particular, Cocos popups must not survive into the
+            // ImGui renderer's next frame as duplicate menu content.
+            m_renderer->shutdown();
+            m_renderer.reset();
+        }
 
         switch (type) {
             default:
