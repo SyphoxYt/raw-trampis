@@ -14,6 +14,7 @@
 #include <Geode/binding/StartPosObject.hpp>
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -182,11 +183,18 @@ namespace eclipse::hacks::Level {
             return fmt::format("level.autodeafen.startpos.{}.{}", index, field);
         }
 
-        double configuredStartPosThreshold(GJBaseGameLayer* layer) {
-            if (!config::get<bool>("level.autodeafen.startpos.enabled", false) || !layer ||
-                !layer->m_startPosObject || layer->m_levelLength <= 0.f) {
+        std::optional<double> configuredStartPosThreshold(GJBaseGameLayer* layer) {
+            if (!layer) return config::get<double>("level.autodeafen", 50.0);
+
+            // A StartPos run has its own opt-in progress rules. Never apply the
+            // ordinary level threshold to a StartPos attempt: current-percent
+            // is level-relative, so a 24% StartPos immediately satisfies a
+            // normal 13% threshold even though the player has not progressed.
+            if (!layer->m_startPosObject) {
                 return config::get<double>("level.autodeafen", 50.0);
             }
+            if (!config::get<bool>("level.autodeafen.startpos.enabled", false) || layer->m_levelLength <= 0.f)
+                return std::nullopt;
 
             double const activeStart = std::clamp(
                 static_cast<double>(layer->m_startPosObject->getPositionX()) /
@@ -200,7 +208,9 @@ namespace eclipse::hacks::Level {
                     return std::clamp(static_cast<double>(config::get<float>(startPosRuleConfig(index, "deafen"), 50.f)), 1.0, 99.0);
                 }
             }
-            return config::get<double>("level.autodeafen", 50.0);
+            // If no enabled rule matches this StartPos, do not silently fall
+            // back to the normal threshold.
+            return std::nullopt;
         }
 
         void beginChordCapture() {
@@ -297,6 +307,23 @@ namespace eclipse::hacks::Level {
                            deathOptions->addInputFloat("level.autodeafen.death-limit-percent", 1.f, 99.f, "%.0f%%")
                                ->setDescription();
                        });
+                   options->addToggle("level.autodeafen.startpos.enabled")
+                       ->setDescription()
+                       ->addOptions([](auto rules) {
+                           rules->addLabel("level.autodeafen.startpos.help");
+                           for (int index = 0; index < kStartPosRuleCount; ++index) {
+                               auto prefix = fmt::format("level.autodeafen.startpos.{}.", index);
+                               auto ruleId = fmt::format("level.autodeafen.startpos.rule{}", index + 1);
+                               rules->addToggle(ruleId, prefix + "enabled")
+                                   ->setDescription()
+                                   ->addOptions([prefix](auto rule) {
+                                       rule->addInputFloat("level.autodeafen.startpos.start", prefix + "start", 0.f, 99.f, "%.0f%%")
+                                           ->setDescription();
+                                       rule->addInputFloat("level.autodeafen.startpos.deafen", prefix + "deafen", 1.f, 99.f, "%.0f%%")
+                                           ->setDescription();
+                                   });
+                           }
+                       });
                    options->addToggle("level.autodeafen.include-practice")->setDescription();
                });
             s_chordLabelComponent = tab->addLabel("level.autodeafen.chord-label");
@@ -379,6 +406,14 @@ namespace eclipse::hacks::Level {
                 !s_countedDeathThisAttempt && player) {
                 ++s_deathsThisLevel;
                 s_countedDeathThisAttempt = true;
+
+                // Restore the configured mute/deafen chord as soon as the
+                // failed attempt is registered, not later when resetLevel
+                // begins the next attempt from 0%.
+                if (s_isDeafened) {
+                    s_isDeafened = false;
+                    triggerDeafenShortcut();
+                }
             }
             PlayLayer::destroyPlayer(player, cause);
         }
@@ -388,9 +423,9 @@ namespace eclipse::hacks::Level {
             bool const allowPractice = config::get<bool>("level.autodeafen.include-practice", false);
             bool const mayTrigger = !s_isDeafened && (!m_isPracticeMode || allowPractice) && !m_hasCompletedLevel;
             if (mayTrigger) {
-                double threshold = configuredStartPosThreshold(this);
+                auto threshold = configuredStartPosThreshold(this);
                 double const percent = this->getCurrentPercent();
-                bool const standardTrigger = percent >= threshold;
+                bool const standardTrigger = threshold && percent >= *threshold;
                 bool const useDeathLimit = config::get<bool>("level.autodeafen.death-limit-enabled", false);
                 int const maxDeaths = std::clamp(config::get<int>("level.autodeafen.max-deaths", 0), 0, 999);
                 double const deathLimitPercent = std::clamp(

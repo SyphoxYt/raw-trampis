@@ -1,6 +1,18 @@
 # RawTrampis Pro — Release History
 
-This changelog records the project’s user-visible changes from v1.0.0 through v6.1.6. Changes are grouped by category for quick scanning.
+This changelog records the project’s user-visible changes from v1.0.0 through v6.1.7. Changes are grouped by category for quick scanning.
+
+## v6.1.7 — Auto Deafen StartPos Safeguards
+
+### Fixed
+- **No normal threshold on StartPos attempts:** Auto Deafen detects an active StartPos and suppresses the regular level percentage trigger. This prevents a normal threshold such as 13% from firing immediately when the attempt starts from 24%.
+- **Explicit StartPos opt-in:** the “Deafen at specific % when using StartPos” option enables StartPos-specific percentage rules. Only enabled rules matching the active StartPos can fire; unmatched StartPos runs do not fall back to the normal percentage.
+- **Settings location:** moved the StartPos rule list and its eight configurable StartPos/deafen percentage pairs under Auto Deafen, alongside Death Limit and Include Practice. Smart StartPos no longer contains unrelated Auto Deafen controls.
+- **Shorter StartPos control label:** the StartPos-specific percentage option is now labeled **StartPos Settings**.
+- **Immediate undeafen on death:** the configured chord is restored when the failed attempt is registered, rather than waiting until the next attempt starts.
+
+### Release metadata
+- Updated source and Life versions, visible labels, package description, README, About, detailed changelog, release notes, and publisher staging to v6.1.7. Built and installed locally for testing; not published.
 
 ## v6.1.6 — Stable ImGui/Cocos Renderer Switching
 

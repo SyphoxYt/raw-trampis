@@ -1,6 +1,17 @@
-# RawTrampis Pro v6.1.6
+# RawTrampis Pro v6.1.7
 
 RawTrampis Pro is Trampis’s customizable Geometry Dash 2.2081 / Geode 5.11.2 toolkit combining gameplay, creator, replay, interface, and RAWTRAMPIS LIFE career tracking.
+
+## v6.1.7
+
+### Fixed
+- Prevent the normal Auto Deafen percentage from triggering during a StartPos run unless the specific StartPos percentage option is enabled and an enabled rule matches.
+- Shorten that option's label to **StartPos Settings**.
+- Restore the configured deafen chord immediately when a failed attempt is detected, before restarting from 0%.
+- Move StartPos-specific deafen rules into Auto Deafen's settings, next to Death Limit and Include Practice; Smart StartPos keeps its own behavior settings.
+
+### Release
+- Updated the mod, Life UI, release description, documentation, and publisher staging to v6.1.7. This build is for local testing and has not been published.
 
 ## v6.1.6
 

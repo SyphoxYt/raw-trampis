@@ -1,7 +1,6 @@
 #include <modules/config/config.hpp>
 #include <modules/gui/gui.hpp>
 #include <modules/gui/components/toggle.hpp>
-#include <modules/gui/components/input-float.hpp>
 #include <modules/hack/hack.hpp>
 
 #include <Geode/modify/PlayLayer.hpp>
@@ -10,19 +9,7 @@ namespace eclipse::hacks::Level {
     class $hack(SmartStartPos) {
         void init() override {
             auto tab = gui::MenuTab::find("tab.level");
-            tab->addToggle("level.smartstartpos")->handleKeybinds()->setDescription()->addOptions([](auto options) {
-                options->addLabel("level.autodeafen.startpos.help");
-                options->addToggle("level.autodeafen.startpos.enabled")->setDescription()->addOptions([](auto rules) {
-                    for (int index = 0; index < 8; ++index) {
-                        auto prefix = fmt::format("level.autodeafen.startpos.{}.", index);
-                        auto ruleId = fmt::format("level.autodeafen.startpos.rule{}", index + 1);
-                        rules->addToggle(ruleId, prefix + "enabled")->setDescription()->addOptions([prefix](auto rule) {
-                            rule->addInputFloat("level.autodeafen.startpos.start", prefix + "start", 0.f, 99.f, "%.0f%%")->setDescription();
-                            rule->addInputFloat("level.autodeafen.startpos.deafen", prefix + "deafen", 1.f, 99.f, "%.0f%%")->setDescription();
-                        });
-                    }
-                });
-            });
+            tab->addToggle("level.smartstartpos")->handleKeybinds()->setDescription();
         }
 
         [[nodiscard]] const char* getId() const override { return "Smart StartPos"; }
