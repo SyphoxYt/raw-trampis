@@ -1,6 +1,7 @@
 #include "theme.hpp"
 
 #include <imgui-cocos.hpp>
+#include <imgui_internal.h>
 #include <misc/cpp/imgui_stdlib.h>
 #include <modules/config/config.hpp>
 #include <modules/gui/gui.hpp>
@@ -8,6 +9,7 @@
 #include <modules/i18n/translations.hpp>
 #include <modules/labels/setting.hpp>
 #include <modules/labels/variables.hpp>
+#include <unordered_map>
 
 #include <modules/gui/components/button.hpp>
 #include <modules/gui/components/color.hpp>
@@ -52,6 +54,45 @@ std::pair<std::optional<std::string>, float> truncateString(std::string_view str
 }
 
 namespace eclipse::gui::imgui {
+
+    namespace {
+        struct SettingsPopupPosition {
+            ImVec2 ownerPosition{};
+            ImVec2 popupPosition{};
+            bool active = false;
+        };
+
+        std::unordered_map<ImGuiID, SettingsPopupPosition> s_settingsPopupPositions;
+    }
+
+    bool beginAnimatedSettingsPopup(std::string const& popupName) {
+        auto* renderer = ImGuiRenderer::get();
+        auto const id = ImGui::GetID(popupName.c_str());
+        auto const ownerPosition = ImGui::GetWindowPos();
+        auto& state = s_settingsPopupPositions[id];
+        auto isOpen = ImGui::IsPopupOpen(popupName.c_str());
+
+        if (renderer && renderer->isClosing() && isOpen && state.active) {
+            auto const delta = ImVec2(ownerPosition.x - state.ownerPosition.x,
+                                      ownerPosition.y - state.ownerPosition.y);
+            ImGui::SetNextWindowPos(ImVec2(state.popupPosition.x + delta.x,
+                                           state.popupPosition.y + delta.y), ImGuiCond_Always);
+        }
+
+        auto begun = ImGui::BeginPopup(popupName.c_str());
+        if (begun) {
+            state.ownerPosition = ownerPosition;
+            state.popupPosition = ImGui::GetWindowPos();
+            state.active = true;
+        } else if (!ImGui::IsPopupOpen(popupName.c_str())) {
+            s_settingsPopupPositions.erase(id);
+        }
+        return begun;
+    }
+
+    void resetAnimatedSettingsPopups() {
+        s_settingsPopupPositions.clear();
+    }
 
     static std::string s_pendingKeybindCapture;
 
@@ -1024,7 +1065,7 @@ namespace eclipse::gui::imgui {
             ImGui::OpenPopup(popupName.c_str());
 
         ImGui::SetNextWindowSizeConstraints(ImVec2(240 * tm->getGlobalScale(), 0), ImVec2(FLT_MAX, FLT_MAX));
-        if (ImGui::BeginPopup(popupName.c_str()/*, ImGuiWindowFlags_NoMove */)) {
+        if (beginAnimatedSettingsPopup(popupName)) {
             callback();
             ImGui::EndPopup();
         }

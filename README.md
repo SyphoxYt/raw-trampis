@@ -5,6 +5,8 @@ RawTrampis Pro is Trampis’s Geometry Dash 2.2081 / Geode 5.11.2 gameplay, crea
 ## v6.1.6 changes
 
 ### Fixed
+- **Shortcut window alignment:** adjust its default position slightly left and down so it lines up with neighboring windows after Auto Sort Tabs and on first launch.
+- **Settings popup closing:** open module-settings popups now follow their parent window during the menu's close animation instead of appearing to vanish abruptly.
 - **Renderer switching:** defer renderer changes until the active setting callback finishes, and fully destroy the previous renderer before creating the next one. This prevents duplicate or stale UI after switching between ImGui and Cocos.
 - **Cocos popup cleanup:** detach popup references before removing their nodes, preventing teardown callbacks from re-entering cleanup with stale pointers.
 - **ImGui state cleanup:** clear pending popups and deferred actions, close the menu, restore default input handling, and reset cursor state when ImGui shuts down.

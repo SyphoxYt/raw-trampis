@@ -309,6 +309,19 @@ namespace eclipse::gui::imgui {
             heights[index] = *min;
         }
 
+        // The Shortcuts window has a compact height and is commonly assigned
+        // to a lower-height column. Nudge its default slot onto the same visual
+        // rhythm as the neighboring windows; this runs for both first-launch
+        // stacking and the user's Auto Sort Tabs action.
+        auto shortcuts = std::ranges::find_if(positions, [](auto const& entry) {
+            return entry.first->getTitle() == "tab.shortcuts";
+        });
+        if (shortcuts != positions.end()) {
+            auto const alignmentNudge = 8.f * scale;
+            shortcuts->second.x = std::max(margin, shortcuts->second.x - alignmentNudge);
+            shortcuts->second.y += alignmentNudge;
+        }
+
         return positions;
     }
 

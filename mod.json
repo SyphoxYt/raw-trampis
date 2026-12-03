@@ -27,7 +27,7 @@
   "developers": [
     "Trampis"
   ],
-  "description": "RawTrampis Pro v6.1.6 fixes duplicate and unstable UI when switching between ImGui and Cocos by deferring renderer changes until callbacks finish and clearing stale renderer state. Includes gameplay, creator, replay, stretched-resolution, Frame Extrapolation, Auto Deafen, and Qt 6.8.3 QML Life features.",
+  "description": "RawTrampis Pro v6.1.6 fixes duplicate UI when switching between ImGui and Cocos, aligns Shortcuts in the automatic window layout, and animates open module settings as the menu closes. Includes gameplay, creator, replay, stretched-resolution, Frame Extrapolation, Auto Deafen, and Qt 6.8.3 QML Life features.",
   "early-load": true,
   "resources": {
     "files": [

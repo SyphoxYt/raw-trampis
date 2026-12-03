@@ -286,11 +286,20 @@ namespace eclipse::gui::imgui {
         showTracingPopup();
         #endif
         m_insideDraw = false;
+        m_closeAnimationRemaining = std::max(0.f, m_closeAnimationRemaining - ImGui::GetIO().DeltaTime);
         setLayoutMode(m_queuedMode);
     }
 
     void ImGuiRenderer::toggle() {
         m_isOpened = !m_isOpened;
+
+        if (m_isOpened) {
+            m_closeAnimationRemaining = 0.f;
+        } else if (config::get<bool>("menu.animateWindows", true)) {
+            m_closeAnimationRemaining = static_cast<float>(std::max(0.0, config::get("menu.animationDuration", 0.3)));
+        } else {
+            m_closeAnimationRemaining = 0.f;
+        }
 
         utils::updateCursorState(m_isOpened);
         m_layout->toggle(m_isOpened);
@@ -312,6 +321,7 @@ namespace eclipse::gui::imgui {
         m_insideDraw = false;
         m_runAfterDrawingQueue.clear();
         m_popups.clear();
+        resetAnimatedSettingsPopups();
         ImGuiCocos::get().setInputMode(ImGuiCocos::InputMode::Default);
         ImGuiCocos::get().setVisible(false);
         utils::updateCursorState(false);

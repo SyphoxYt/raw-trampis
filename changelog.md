@@ -5,6 +5,8 @@ This changelog records the project’s user-visible changes from v1.0.0 through 
 ## v6.1.6 — Stable ImGui/Cocos Renderer Switching
 
 ### Fixed
+- **Shortcuts alignment:** nudge the Shortcuts window left and down by a small DPI-scaled amount during automatic stacking, so it aligns with neighboring tabs on first launch and after Auto Sort Tabs.
+- **Settings popup close animation:** module settings popups now track the movement of their parent window while the menu closes, matching the menu's existing close animation.
 - **Deferred renderer changes:** switching menu style from the Cocos popup no longer destroys that popup inside its own setting callback. The requested renderer is applied on the main thread after the callback stack unwinds.
 - **Deterministic renderer selection:** `Engine::setRenderer` now honors the requested renderer type instead of re-reading the setting, avoiding stale-setting races during rapid changes.
 - **Clean Cocos teardown:** popup pointers are cleared before node removal, extra modal nodes are detached safely, and cursor state is restored during renderer shutdown.

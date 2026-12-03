@@ -76,6 +76,7 @@ namespace eclipse::gui::imgui {
 
         /// @brief Sets the setVisible flag on ImGuiCocos to the current expected state
         void refreshDisplayState() const;
+        [[nodiscard]] bool isClosing() const { return m_closeAnimationRemaining > 0.f; }
 
     private:
         void drawFinished();
@@ -90,6 +91,7 @@ namespace eclipse::gui::imgui {
         std::unique_ptr<Layout> m_layout;
 
         bool m_insideDraw = false;
+        float m_closeAnimationRemaining = 0.f;
         LayoutMode m_queuedMode = LayoutMode::Tabbed;
         std::vector<Function<void()>> m_runAfterDrawingQueue;
         std::vector<Popup> m_popups;

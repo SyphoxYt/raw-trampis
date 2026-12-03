@@ -88,6 +88,7 @@ git add -- README.md about.md changelog.md mod.json publish_release.bat validate
 git add -- build.ps1 cmake/Translations.cmake src/hacks/Bot/MemoryPracticeFix.cpp src/hacks/Level/AutoDeafen.cpp local-translations/translations/en_US.lang.json local-translations/translations/ar_SA.lang.json
 git add -- src/hacks/Global/StretchResolution.cpp
 git add -- src/modules/gui/gui.cpp src/modules/gui/cocos/cocos.cpp src/modules/gui/imgui/imgui.cpp src/main.cpp
+git add -- src/modules/gui/imgui src/modules/gui/cocos/cocos.cpp
 git add -- src/hacks/Global/HideTextAlerts.cpp src/hacks/Global/SafeMode.hpp src/hacks/Level/AutoDeafen.hpp
 git add -- "%RELEASE_NOTES%" validate_release.ps1
 git add -- src/hacks/Global/CustomBackground.cpp src/hacks/Global/LoadAudioToMemory.cpp src/hacks/Global/LockDelta.cpp src/hacks/Level/AutoMusicSync.cpp
