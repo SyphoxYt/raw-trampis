@@ -23,12 +23,6 @@ if "%VERSION%"=="" (
     pause
     exit /b 1
 )
-if /I not "%VERSION%"=="v6.1.3" (
-    echo [ERROR] This publisher is prepared for v6.1.3, but mod.json says %VERSION%.
-    pause
-    exit /b 1
-)
-
 set "RELEASE_NOTES=release_notes_%VERSION%.md"
 powershell -NoProfile -ExecutionPolicy Bypass -File "validate_release.ps1" -ExpectedVersion "%VERSION%"
 if errorlevel 1 (
@@ -68,7 +62,7 @@ goto release_docs_ready
 
 :release_docs_failed
     echo [ERROR] Could not prepare the validated %VERSION% release notes.
-    echo Check %RELEASE_NOTES% and the v6.1.3 documentation.
+    echo Check %RELEASE_NOTES% and the %VERSION% documentation.
     del /q release_notes.tmp >nul 2>&1
     pause
     exit /b 1
@@ -89,6 +83,9 @@ if errorlevel 2 (
 echo.
 echo [2/4] Committing and pushing tracked changes to GitHub...
 git add -u
+rem Explicitly stage the complete v6.1.4 release set and this release's source changes.
+git add -- README.md about.md changelog.md mod.json publish_release.bat validate_release.ps1 "%RELEASE_NOTES%"
+git add -- build.ps1 cmake/Translations.cmake src/hacks/Bot/MemoryPracticeFix.cpp src/hacks/Level/AutoDeafen.cpp local-translations/translations/en_US.lang.json local-translations/translations/ar_SA.lang.json
 git add -- src/hacks/Global/StretchResolution.cpp
 git add -- src/hacks/Global/HideTextAlerts.cpp src/hacks/Global/SafeMode.hpp src/hacks/Level/AutoDeafen.hpp
 git add -- "%RELEASE_NOTES%" validate_release.ps1

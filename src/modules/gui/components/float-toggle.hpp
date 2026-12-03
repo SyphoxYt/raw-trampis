@@ -1,6 +1,7 @@
 #pragma once
 #include <functional>
 #include "base-component.hpp"
+#include "../gui.hpp"
 
 namespace eclipse::gui {
     /// @brief Input float component to input a value from a range. Can be toggled .
@@ -15,6 +16,7 @@ namespace eclipse::gui {
         /// @brief Set a callback function to be called when the component value changes.
         FloatToggleComponent* toggleCallback(Function<void()>&& func);
         FloatToggleComponent* valueCallback(Function<void(float)>&& func);
+        void addOptions(FunctionRef<void(MenuTab*)> options);
 
         /// @brief Set toggle description.
         FloatToggleComponent* setDescription(std::string description) override;
@@ -27,6 +29,7 @@ namespace eclipse::gui {
         [[nodiscard]] std::string const& getTitle() const override;
 
         [[nodiscard]] bool hasKeybind() const;
+        [[nodiscard]] MenuTab* getOptions() const;
 
         [[nodiscard]] float getMin() const;
         [[nodiscard]] float getMax() const;
@@ -52,5 +55,6 @@ namespace eclipse::gui {
         Function<void(float)> m_valueCallback;
         Function<void()> m_toggleCallback;
         bool m_hasKeybind = false;
+        std::unique_ptr<MenuTab> m_options = nullptr;
     };
 }

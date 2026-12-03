@@ -56,7 +56,8 @@ namespace eclipse::hacks::Global {
                        config::setTemp("global.vsync", false);
                        #ifdef GEODE_IS_WINDOWS
                        utils::get<GameManager>()->setGameVariable(GameVar::VerticalSync, false);
-                       utils::get<AppDelegate>()->toggleVerticalSync(false);
+                       if (auto* appDelegate = utils::get<AppDelegate>())
+                           appDelegate->toggleVerticalSync(false);
                        #else
                        if (sdl->isLoaded()) {
                            sdl->setSettingValue("disable-vsync", true);
@@ -114,7 +115,8 @@ namespace eclipse::hacks::Global {
                     GameManager::setGameVariable(GameVar::VerticalSync, false);
                     // extra safety if called before AppDelegate is ready
                     geode::queueInMainThread([] {
-                        utils::get<AppDelegate>()->toggleVerticalSync(false);
+                        if (auto* appDelegate = utils::get<AppDelegate>())
+                            appDelegate->toggleVerticalSync(false);
                     });
                 }
             }

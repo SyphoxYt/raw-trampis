@@ -1,7 +1,8 @@
 {
     "language-name": "Arabic",
     "language-native": "العربية",
-    "language-charset": "arabic",
+    "language-charset": "default",
+    "language-rtl": true,
     "language-fallback": "en_US",
     "common.create": "إنشاء",
     "common.cancel": "إلغاء",

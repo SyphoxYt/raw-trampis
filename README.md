@@ -1,18 +1,20 @@
-# RawTrampis Pro v6.1.3
+# RawTrampis Pro v6.1.4
 
-RawTrampis Pro is Trampis’s Geometry Dash 2.2081 / Geode 5.11.2 practice, gameplay, career-tracking, and interface toolkit. It includes **stretched-aspect modes** (Default, 1720×1080, 1440×1080, 1080×1080, 1280×960, and 1024×768) with separate menu-text and gameplay-text stretch controls. The selected aspect profile keeps Geometry Dash’s original vertical coordinate layout, fills the game’s drawable viewport with Exact Fit, and restores the original Cocos resolution policy when disabled. It also includes **RAWTRAMPIS LIFE (`Ctrl+N`)**, running in-game through **Qt 6.8.3 + QML** with a Liquid Glass style, draggable and resizable panel, seven themes, Insights, Vault collectibles, and backups. Other features include the **MegaHack v9 Purple** theme, Bypass/Creator/Level/Player/Global/Shortcut tools, pause-menu Icon Kit, Noclip run details and Death Map, Pitch Shift reverb controls, position-and-rotation Frame Extrapolation, and automatic update checks.
+RawTrampis Pro is Trampis’s Geometry Dash 2.2081 / Geode 5.11.2 practice, gameplay, career-tracking, and interface toolkit. It includes stretched-aspect modes, RAWTRAMPIS LIFE (`Ctrl+N`) built with Qt 6.8.3 + QML, gameplay and creator tools, replay utilities, Frame Extrapolation, and MegaHack-compatible settings import.
 
-## v6.1.3 changes
+## v6.1.4 changes
 
 ### Fixed
-- **StartPos hotkey conflict:** gameplay/module keybinds now take priority over a colliding menu-toggle chord, so switching start positions does not unexpectedly open the RawTrampis menu.
-- **Long module pages:** tabbed windows now show a scrollbar when their contents exceed the visible area. The scroll layer also initializes its touch state and honors its wheel-scrolling setting.
-- **First-launch window layout:** window heights are constrained to the visible screen before auto-stacking. Saved layouts with overlapping open windows are repaired on startup.
-- **Delayed StartPos switching:** cancel an older pending switch before scheduling a new one, reset per-level sequence state, and validate the active PlayLayer before applying a delayed switch.
-- **Label numeric settings:** fixed zero-width ImGui clamp ranges that forced label scales and event timing/easing values to stay at `0`; label scales now drag and accept exact Ctrl-click entry, while offsets and event values use valid ranges.
+- **Level tab scrolling:** hid the distracting black scrollbar thumb while retaining mouse-wheel scrolling through long tabs and settings lists.
+- **RAWTRAMPIS LIFE closing:** X now closes the Life panel from Geometry Dash’s key event path, and Ctrl+N correctly reverses a close animation instead of leaving the panel stuck open.
+- **Version display:** corrected the RawTrampis menu label and Life label to show v6.1.4.
 
-### Release files
-- Synchronized the v6.1.3 metadata, README, About page, changelog, release notes, and package validation. The publisher now parses the release files and package metadata instead of relying on brittle `findstr` checks.
+### Changed
+- **Smart StartPos settings:** moved Auto Deafen’s per-StartPos rule controls into Smart StartPos options. Enable the rule set there, then open individual rules to configure their StartPos and deafen percentages.
+- **Independent death-limited Auto Deafen:** the optional death-limited trigger now has its own maximum-deaths and progress-percent settings. It is an additional trigger; the ordinary Auto Deafen threshold remains independent. Deaths include at most one Noclip collision per attempt.
+
+### Release consistency
+- Synchronized source and Life project versions, package metadata, displayed version, README, About, changelog, release notes, and publisher staging to v6.1.4. The publisher was not run and nothing was uploaded.
 
 ## v6.1.2 changes
 

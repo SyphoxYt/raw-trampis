@@ -220,7 +220,7 @@ namespace eclipse::gui::imgui {
     }
 
     bool Theme::beginWindow(std::string const& title) const {
-        ImGuiWindowFlags flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize;
+        ImGuiWindowFlags flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoScrollbar;
         auto tm = ThemeManager::get();
         ImGui::PushStyleColor(ImGuiCol_Text, static_cast<ImVec4>(tm->getTitleForegroundColor()));
         ImGui::PushFont(ImGuiRenderer::get()->getFontManager().getFont().get());
@@ -537,11 +537,21 @@ namespace eclipse::gui::imgui {
 
         ImGui::SameLine(0, 1);
 
-        if (this->checkbox(title, state, floatToggle->getFlags() & ComponentFlags::SearchedFor, [floatToggle] {
+        auto postDraw = [floatToggle] {
             handleTooltip(floatToggle->getDescription());
             if (floatToggle->hasKeybind())
                 handleKeybindMenu(floatToggle->getId());
-        })) {
+        };
+        bool toggled = false;
+        if (auto options = floatToggle->getOptions()) {
+            toggled = this->checkboxWithSettings(title, state, floatToggle->getFlags() & ComponentFlags::SearchedFor, [this, options] {
+                for (auto& comp : options->getComponents())
+                    this->visit(comp.get());
+            }, postDraw);
+        } else {
+            toggled = this->checkbox(title, state, floatToggle->getFlags() & ComponentFlags::SearchedFor, postDraw);
+        }
+        if (toggled) {
             floatToggle->setState(state);
             floatToggle->triggerCallback(value);
         }

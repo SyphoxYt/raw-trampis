@@ -1,21 +1,22 @@
 # RawTrampis Pro — Release History
 
-This changelog records the project’s user-visible changes from v1.0.0 through v6.1.3. Changes are grouped by category for quick scanning.
+This changelog records the project’s user-visible changes from v1.0.0 through v6.1.4. Changes are grouped by category for quick scanning.
 
-## v6.1.3 — StartPos, Scrolling, and First-Run Layout Fixes
+## v6.1.4 — Level Navigation, Smart StartPos, and Auto Deafen
 
 ### Fixed
-- **StartPos keybinds:** module/gameplay bindings now take priority over the menu-toggle chord when both use the same key combination. Switching a StartPos no longer unexpectedly opens the RawTrampis menu.
-- **Level list scrolling:** removed the no-scrollbar flag from tabbed feature windows so long lists expose a scrollbar and can reach their last modules.
-- **Cocos scroll state:** initialized touch/cancel state before the first gesture, corrected tracked touch coordinates, ensured cancellation cleans up the base scroll handler, and honored the scroll-wheel enable setting.
-- **First-launch panel overlap:** limited window height to the available display area before measuring and stacking panels. Existing saved layouts with substantial overlap are detected and arranged again.
-- **Delayed StartPos requests:** a new switch cancels an older pending request, level initialization clears stale sequence state, and callbacks validate the current PlayLayer and object index before use.
-- **Label scales and event values:** fixed ImGui controls whose `0..0` clamp forced label scale to zero. Label and event scales, event delay/duration/easing, and label offsets now have valid bounds; label scale remains editable by dragging or Ctrl-click text entry.
+- **Level tab scrolling:** suppressed the visible scrollbar in the tab window and nested content child while preserving wheel-based scrolling.
+- **RAWTRAMPIS LIFE close controls:** route X through the Geometry Dash key listener into Qt, and make Ctrl+N reverse the closing animation reliably.
+- **Displayed version:** updated the menu and Life UI labels from the stale v6.1.1/v6.1.3 values to v6.1.4.
+
+### Changed
+- **Smart StartPos organization:** grouped Auto Deafen StartPos rule enablement and the eight individual rule settings under Smart StartPos options.
+- **Readable StartPos controls:** rule settings now display translated “StartPos Percentage” and “Deafen At” labels instead of internal config-key names.
+- **Auto Deafen settings:** kept only Death Limit and Include Practice in the Auto Deafen settings panel. The normal percentage control and deafen chord remain directly in the Level list, as before. Death Limit retains its own maximum-deaths and custom trigger-percent options.
+- **Attempt accounting:** retained once-per-attempt counting, including Noclip collisions, for the death-limited trigger.
 
 ### Release and publisher
-- Updated version metadata, README, About, detailed changelog, release notes, and publisher to v6.1.3.
-- Replaced the publisher's `findstr` document checks with structured PowerShell validation of exact README/About headers, the changelog section, release-notes header, source and package versions/descriptions, and packaged module freshness.
-- The release publisher was updated for v6.1.3 and has not been run. Nothing has been pushed or published.
+- Synchronized mod and Life project versions, package description, README, About, changelog, release notes, in-menu version label, and publisher staging on v6.1.4. Built locally and installed for testing; no GitHub publish was performed.
 
 ## v6.1.2 — Wave Trail, Timing, Audio, and Customization
 

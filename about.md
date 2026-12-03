@@ -1,18 +1,20 @@
-# RawTrampis Pro v6.1.3
+# RawTrampis Pro v6.1.4
 
-RawTrampis Pro is Trampis’s customizable Geometry Dash 2.2081 / Geode 5.11.2 toolkit combining practice, gameplay, audio, creator, and personal **RAWTRAMPIS LIFE** career tracking in one mod.
+RawTrampis Pro is Trampis’s customizable Geometry Dash 2.2081 / Geode 5.11.2 toolkit combining gameplay, creator, replay, customization, and RAWTRAMPIS LIFE career tracking.
 
-## v6.1.3
+## v6.1.4
 
 ### Fixed
-- StartPos switching now wins over a menu-toggle keybind collision, preventing the menu from opening when the same chord is used for both actions.
-- Long feature lists can scroll to their last entry; tabbed ImGui windows display scrollbars when needed, and the Cocos scroll layer starts with clean touch state.
-- The first-launch layout now measures windows within the visible height and automatically repairs saved positions with substantial overlap.
-- Delayed StartPos changes replace pending requests safely and check that the active level and StartPos are still valid before applying.
-- Label scale controls no longer clamp values to zero. Dragging, exact Ctrl-click entry, event scale/timing/easing, and label offsets now use explicit valid ranges.
+- Long Level-tab pages now scroll with the mouse wheel without showing the black draggable scrollbar.
+- RAWTRAMPIS LIFE closes through X and Ctrl+N, including reversing an in-progress close animation.
+- Corrected the menu and Life version labels to v6.1.4.
+
+### Changed
+- Moved Auto Deafen’s StartPos rules into Smart StartPos options, where the master rule toggle and each rule’s settings are grouped together.
+- Made the death-limited Auto Deafen trigger independent of the regular percentage trigger. It has a configurable maximum attempt-death count and its own trigger percentage.
 
 ### Release maintenance
-- Updated v6.1.3 version metadata and all release documents. Replaced the publisher's fragile text searches with structured checks for document headers, changelog entries, release notes, package version, and package description.
+- Synchronized project/package/Life versions, descriptions, README, About page, detailed changelog, release notes, and publisher staging to v6.1.4. The release was built locally for testing; it was not published.
 
 ## v6.1.2
 

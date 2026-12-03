@@ -92,7 +92,7 @@ Item {
                             font.letterSpacing: 1.0
                         }
                         Text {
-                            text: "LIFE  v6.1.3"
+                            text: "LIFE  v6.1.4"
                             color: LiquidTheme.accentCyan
                             font.family: LiquidTheme.bodyFont
                             font.pixelSize: 11

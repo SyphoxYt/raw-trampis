@@ -4,13 +4,16 @@
 #include <modules/gui/components/float-toggle.hpp>
 #include <modules/gui/components/label.hpp>
 #include <modules/gui/components/input-int.hpp>
+#include <modules/gui/components/input-float.hpp>
 #include <modules/gui/components/toggle.hpp>
 #include <modules/hack/hack.hpp>
 #include <modules/keybinds/manager.hpp>
 #include "AutoDeafen.hpp"
 
 #include <Geode/modify/PlayLayer.hpp>
+#include <Geode/binding/StartPosObject.hpp>
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -23,6 +26,7 @@ namespace eclipse::hacks::Level {
     namespace {
         constexpr std::string_view kChordConfig = "level.autodeafen.chord";
         constexpr size_t kMaxChordKeys = 5;
+        constexpr int kStartPosRuleCount = 8;
 
         bool s_isDeafened = false;
         int s_deathsThisLevel = 0;
@@ -174,6 +178,31 @@ namespace eclipse::hacks::Level {
             geode::Notification::create(fmt::format("Deafen chord set: {}", text), geode::NotificationIcon::Info)->show();
         }
 
+        std::string startPosRuleConfig(int index, std::string_view field) {
+            return fmt::format("level.autodeafen.startpos.{}.{}", index, field);
+        }
+
+        double configuredStartPosThreshold(GJBaseGameLayer* layer) {
+            if (!config::get<bool>("level.autodeafen.startpos.enabled", false) || !layer ||
+                !layer->m_startPosObject || layer->m_levelLength <= 0.f) {
+                return config::get<double>("level.autodeafen", 50.0);
+            }
+
+            double const activeStart = std::clamp(
+                static_cast<double>(layer->m_startPosObject->getPositionX()) /
+                    static_cast<double>(layer->m_levelLength) * 100.0,
+                0.0, 100.0
+            );
+            for (int index = 0; index < kStartPosRuleCount; ++index) {
+                if (!config::get<bool>(startPosRuleConfig(index, "enabled"), false)) continue;
+                double const start = std::clamp(static_cast<double>(config::get<float>(startPosRuleConfig(index, "start"), 0.f)), 0.0, 99.0);
+                if (std::abs(activeStart - start) <= 1.0) {
+                    return std::clamp(static_cast<double>(config::get<float>(startPosRuleConfig(index, "deafen"), 50.f)), 1.0, 99.0);
+                }
+            }
+            return config::get<double>("level.autodeafen", 50.0);
+        }
+
         void beginChordCapture() {
             s_recordedChord.clear();
             s_pressedChord.clear();
@@ -220,7 +249,9 @@ namespace eclipse::hacks::Level {
     }
 
     void countAutoDeafenNoclipDeath() {
+        if (s_countedDeathThisAttempt) return;
         ++s_deathsThisLevel;
+        s_countedDeathThisAttempt = true;
     }
 
     class $hack(AutoDeafen) {
@@ -229,7 +260,14 @@ namespace eclipse::hacks::Level {
             config::setIfEmpty("level.autodeafen", 50.0);
             config::setIfEmpty("level.autodeafen.death-limit-enabled", false);
             config::setIfEmpty("level.autodeafen.max-deaths", 0);
+            config::setIfEmpty("level.autodeafen.death-limit-percent", 50.f);
             config::setIfEmpty("level.autodeafen.include-practice", false);
+            config::setIfEmpty("level.autodeafen.startpos.enabled", false);
+            for (int index = 0; index < kStartPosRuleCount; ++index) {
+                config::setIfEmpty(startPosRuleConfig(index, "enabled"), false);
+                config::setIfEmpty(startPosRuleConfig(index, "start"), static_cast<float>(index * 10));
+                config::setIfEmpty(startPosRuleConfig(index, "deafen"), 50.f);
+            }
 
             if (!config::has(kChordConfig)) {
                 auto legacy = config::get<keybinds::KeybindProps>(
@@ -249,14 +287,18 @@ namespace eclipse::hacks::Level {
             auto tab = gui::MenuTab::find("tab.level");
             tab->addFloatToggle("level.autodeafen", 1.f, 99.f, "%.0f%%")
                ->handleKeybinds()
-               ->setDescription();
-            tab->addToggle("level.autodeafen.death-limit-enabled")
                ->setDescription()
                ->addOptions([](auto options) {
-                   options->addInputInt("level.autodeafen.max-deaths", 0, 999)
-                       ->setDescription("Maximum number of deaths allowed before Auto Deafen skips this run.");
+                   options->addToggle("level.autodeafen.death-limit-enabled")
+                       ->setDescription()
+                       ->addOptions([](auto deathOptions) {
+                           deathOptions->addInputInt("level.autodeafen.max-deaths", 0, 999)
+                               ->setDescription("Maximum failed attempts allowed for this trigger.");
+                           deathOptions->addInputFloat("level.autodeafen.death-limit-percent", 1.f, 99.f, "%.0f%%")
+                               ->setDescription();
+                       });
+                   options->addToggle("level.autodeafen.include-practice")->setDescription();
                });
-            tab->addToggle("level.autodeafen.include-practice")->setDescription();
             s_chordLabelComponent = tab->addLabel("level.autodeafen.chord-label");
             s_chordLabelComponent->setText(fmt::format("Deafen Chord: {}", config::get<std::string>(kChordConfig, "F10")));
             s_chordLabelComponent->setDescription("Use the capture button, press the keys together, and release them to save. Up to five keys are supported.");
@@ -344,12 +386,19 @@ namespace eclipse::hacks::Level {
         void postUpdate(float dt) override {
             PlayLayer::postUpdate(dt);
             bool const allowPractice = config::get<bool>("level.autodeafen.include-practice", false);
-            bool const useDeathLimit = config::get<bool>("level.autodeafen.death-limit-enabled", false);
-            int const maxDeaths = std::clamp(config::get<int>("level.autodeafen.max-deaths", 0), 0, 999);
-            bool const deathConditionMet = !useDeathLimit || s_deathsThisLevel <= maxDeaths;
-            if (!s_isDeafened && (!m_isPracticeMode || allowPractice) && !m_hasCompletedLevel && deathConditionMet) {
-                double threshold = config::get<double>("level.autodeafen", 50.0);
-                if (this->getCurrentPercent() >= threshold) {
+            bool const mayTrigger = !s_isDeafened && (!m_isPracticeMode || allowPractice) && !m_hasCompletedLevel;
+            if (mayTrigger) {
+                double threshold = configuredStartPosThreshold(this);
+                double const percent = this->getCurrentPercent();
+                bool const standardTrigger = percent >= threshold;
+                bool const useDeathLimit = config::get<bool>("level.autodeafen.death-limit-enabled", false);
+                int const maxDeaths = std::clamp(config::get<int>("level.autodeafen.max-deaths", 0), 0, 999);
+                double const deathLimitPercent = std::clamp(
+                    static_cast<double>(config::get<float>("level.autodeafen.death-limit-percent", 50.f)),
+                    1.0, 99.0
+                );
+                bool const deathLimitedTrigger = useDeathLimit && s_deathsThisLevel <= maxDeaths && percent >= deathLimitPercent;
+                if (standardTrigger || deathLimitedTrigger) {
                     s_isDeafened = true;
                     triggerDeafenShortcut();
                 }

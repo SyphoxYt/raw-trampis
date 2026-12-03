@@ -13,7 +13,8 @@ namespace eclipse::gui::imgui {
         ImGui::Columns(1, nullptr, false);
 
         ImGui::PushStyleVar(7, 15.f);
-        ImGui::BeginChild((m_title + "-tab").c_str(), ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetContentRegionAvail().y), false);
+        ImGui::BeginChild((m_title + "-tab").c_str(), ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetContentRegionAvail().y), false,
+                          ImGuiWindowFlags_NoScrollbar);
         ImGui::PopStyleVar();
 
         m_drawCallback();

@@ -2,6 +2,25 @@ include(FetchContent)
 
 if (DEFINED ENV{ECLIPSE_TRANSLATIONS_REPO_PATH})
     set(TRANSLATIONS_PATH $ENV{ECLIPSE_TRANSLATIONS_REPO_PATH})
+    # This project keeps only the translation catalog and validation script
+    # locally, not the upstream repository's CMakeLists.txt. Define the same
+    # copy/validation step here so local translations are actually usable.
+    function(setup_translations target)
+        add_custom_command(
+            TARGET ${target} PRE_LINK
+            COMMAND ${CMAKE_COMMAND} -E copy_directory
+                ${TRANSLATIONS_PATH}/translations
+                ${CMAKE_SOURCE_DIR}/resources/translations
+            COMMENT "Copying local translations..."
+        )
+        add_custom_command(
+            TARGET ${target} PRE_LINK
+            COMMAND ${CMAKE_COMMAND} -P ${TRANSLATIONS_PATH}/cmake/VerifyLanguages.cmake
+            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/resources/translations
+            COMMENT "Validating local translations..."
+        )
+        target_compile_definitions(${target} PRIVATE ECLIPSE_TRANSLATION_TIMESTAMP=9999999999)
+    endfunction()
 else()
     FetchContent_Declare(
         eclipse_translations

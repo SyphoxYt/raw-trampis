@@ -30,6 +30,21 @@ $metadata = Read-ReleaseText 'mod.json' | ConvertFrom-Json
 if ($metadata.version -cne $ExpectedVersion) {
     throw "mod.json version is '$($metadata.version)', expected '$ExpectedVersion'."
 }
+$numericVersion = $ExpectedVersion.TrimStart('v')
+$projectFile = Read-ReleaseText 'CMakeLists.txt'
+if ($projectFile -notmatch ('(?m)^project\(RawTrampis VERSION\s+' + [regex]::Escape($numericVersion) + '\s+LANGUAGES CXX\)')) {
+    throw "CMakeLists.txt project version does not match $ExpectedVersion."
+}
+$lifeProjectFile = Read-ReleaseText 'life-ui/CMakeLists.txt'
+if ($lifeProjectFile -notmatch ('(?m)^project\(RawTrampisLife VERSION\s+' + [regex]::Escape($numericVersion) + '\s+LANGUAGES CXX\)')) {
+    throw "life-ui/CMakeLists.txt project version does not match $ExpectedVersion."
+}
+foreach ($dependency in $metadata.dependencies.PSObject.Properties) {
+    $dependencyVersion = if ($dependency.Value -is [string]) { $dependency.Value } else { $dependency.Value.version }
+    if ($dependencyVersion -notmatch '^(\*|>=v?\d+\.\d+\.\d+(-[A-Za-z0-9.-]+)?)$') {
+        throw "Dependency '$($dependency.Name)' has unsupported version constraint '$dependencyVersion'. Geode accepts a wildcard or a single >= version here."
+    }
+}
 $header = "# RawTrampis Pro $ExpectedVersion"
 foreach ($file in @('README.md', 'about.md')) {
     $firstLine = ((Read-ReleaseText $file) -split "`r?`n", 2)[0].TrimStart([char]0xFEFF)
@@ -62,6 +77,24 @@ try {
     }
     if ($packageMetadata.description -cne $metadata.description) {
         throw 'Package description does not match mod.json.'
+    }
+
+    $packageLife = $archive.GetEntry('resources/rawtrampis.mod/RawTrampisLife.zip')
+    if (-not $packageLife) { throw 'Package is missing resources/rawtrampis.mod/RawTrampisLife.zip.' }
+    $packageLifeStream = $packageLife.Open()
+    $sourceLifeStream = [System.IO.File]::OpenRead((Join-Path $root 'resources/RawTrampisLife.zip'))
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $packageLifeHash = [BitConverter]::ToString($sha.ComputeHash($packageLifeStream)).Replace('-', '')
+        $sourceLifeHash = [BitConverter]::ToString($sha.ComputeHash($sourceLifeStream)).Replace('-', '')
+        if ($packageLifeHash -cne $sourceLifeHash) {
+            throw 'The packaged RAWTRAMPIS LIFE bundle does not match resources/RawTrampisLife.zip.'
+        }
+    }
+    finally {
+        $sha.Dispose()
+        $packageLifeStream.Dispose()
+        $sourceLifeStream.Dispose()
     }
 
     $packageDll = $archive.GetEntry('rawtrampis.mod.dll')

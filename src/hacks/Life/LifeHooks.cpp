@@ -481,10 +481,14 @@ namespace eclipse::hacks::Life {
     $execute {
         geode::KeyboardInputEvent().listen([](geode::KeyboardInputData& event) {
             if (!eclipse::life::isOverlayVisible()) return geode::ListenerResult::Propagate;
-            if (event.key == cocos2d::KEY_Escape) {
+            bool const closeKey = event.key == cocos2d::KEY_Escape || event.key == cocos2d::KEY_X;
+            if (closeKey && !(event.key == cocos2d::KEY_X && eclipse::life::isTextInputFocused())) {
                 if (event.action == geode::KeyboardInputData::Action::Press && g_core.sendKey) {
-                    g_core.sendKey(0x01000000 /* Qt::Key_Escape */, true, 0, L"");
-                    g_core.sendKey(0x01000000, false, 0, L"");
+                    int const qtKey = event.key == cocos2d::KEY_Escape ? 0x01000000 : 'X';
+                    g_core.sendKey(qtKey, true, 0, L"");
+                    g_core.sendKey(qtKey, false, 0, L"");
+                } else if (event.action == geode::KeyboardInputData::Action::Press && g_core.setOpen) {
+                    g_core.setOpen(false);
                 }
                 return geode::ListenerResult::Stop;
             }

@@ -18,7 +18,7 @@ $pathEntries = @($cmakeBin, $ninjaBin, $llvmBin, (Join-Path $tools "geode-cli"))
 $env:PATH = (($pathEntries | Where-Object { $_ } | Select-Object -Unique) -join ";")
 $env:GEODE_SDK = $sdk
 $env:CPM_SOURCE_CACHE = $cache
-Remove-Item Env:ECLIPSE_TRANSLATIONS_REPO_PATH -ErrorAction SilentlyContinue
+$env:ECLIPSE_TRANSLATIONS_REPO_PATH = Join-Path $project "local-translations"
 $env:GIT_EXEC_PATH = Join-Path $tools "git-portable-full\ucrt64\libexec\git-core"
 $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
 if (-not (Test-Path $vswhere)) { throw "Visual Studio Build Tools are missing. Install the C++ workload and Windows SDK first." }
@@ -59,7 +59,7 @@ if (-not $gitCmd) { throw "Git is required." }
 if (-not (Test-Path (Join-Path $env:WindowsSdkDir "Include"))) { throw "The Windows SDK headers were not found. Install the Windows 10/11 SDK through Visual Studio Build Tools." }
 New-Item -ItemType Directory -Force -Path $cache | Out-Null
 
-cmake -S $project -B $buildDir -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_MAKE_PROGRAM="$($ninjaCmd.Source)" -DCMAKE_C_COMPILER="$($clangCmd.Source)" -DCMAKE_CXX_COMPILER="$($clangCmd.Source)" -DCMAKE_CXX_FLAGS="/GR- /EHsc" -DGEODE_DISABLE_PRECOMPILED_HEADERS=OFF
+cmake -S $project -B $buildDir -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_MAKE_PROGRAM="$($ninjaCmd.Source)" -DCMAKE_C_COMPILER="$($clangCmd.Source)" -DCMAKE_CXX_COMPILER="$($clangCmd.Source)" -DCMAKE_CXX_FLAGS="/GR /EHsc" -DCMAKE_SHARED_LINKER_FLAGS="/DEBUG /INCREMENTAL:NO" -DGEODE_DISABLE_PRECOMPILED_HEADERS=OFF
 if ($LASTEXITCODE -ne 0) { throw "CMake configure failed with exit code $LASTEXITCODE" }
 cmake --build $buildDir --target RawTrampis --parallel 2
 if ($LASTEXITCODE -ne 0) { throw "Mod build failed with exit code $LASTEXITCODE" }

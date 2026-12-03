@@ -4,17 +4,17 @@
 #include <Geode/modify/CCScheduler.hpp>
 #include <Geode/modify/GameManager.hpp>
 #include <Geode/modify/MenuLayer.hpp>
+#include <Geode/binding/AppDelegate.hpp>
 #include <Geode/binding/FLAlertLayer.hpp>
 #include <Geode/ui/PopupManager.hpp>
 #include <algorithm>
 #include <cctype>
 #include <array>
+#include <iterator>
 #include <unordered_set>
 #include <cstdlib>
 #include <filesystem>
 #include <functional>
-#include <map>
-#include <set>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -48,6 +48,20 @@ using namespace eclipse;
 
 static bool s_isInitialized = false;
 static bool s_settingsImportPromptQueued = false;
+static bool s_initialDisplayModeQueued = false;
+
+static void applyDisplayMode(std::string const& mode) {
+    auto* manager = GameManager::sharedState();
+    if (!manager || !AppDelegate::get()) return;
+
+    if (mode == "Fullscreen") {
+        manager->switchScreenMode(true, false, true, false);
+    } else if (mode == "Borderless Classic") {
+        manager->switchScreenMode(false, true, true, false);
+    } else if (mode == "Windowed") {
+        manager->switchScreenMode(false, false, true, false);
+    }
+}
 
 static std::string normalizeSearchText(std::string value) {
     std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) {
@@ -100,32 +114,8 @@ struct MenuSettingsSource {
     bool megaHack = false;
 };
 
-static size_t countCompatibleSettings(matjson::Value const& root) {
-    auto const& current = config::getStorage();
-    std::unordered_set<std::string> matches;
-    std::function<void(matjson::Value const&, size_t)> visit = [&](matjson::Value const& node, size_t depth) {
-        if (depth > 12) return;
-        if (node.isObject()) {
-            for (auto const& entry : node) {
-                auto key = entry.getKey();
-                if (key && current.contains(*key) && current[*key].type() == entry.type()) {
-                    matches.emplace(*key);
-                } else if (entry.isObject() || entry.isArray()) {
-                    visit(entry, depth + 1);
-                }
-            }
-        } else if (node.isArray()) {
-            for (auto const& entry : node) visit(entry, depth + 1);
-        }
-    };
-    visit(root, 0);
-    return matches.size();
-}
-
 static std::vector<MenuSettingsSource> findMenuSettingsSources() {
-    std::unordered_set<std::string> seenPaths;
-    std::set<std::string> detectedMenus;
-    std::map<std::string, std::pair<MenuSettingsSource, size_t>> bestSources;
+    std::vector<MenuSettingsSource> sources;
 
     // Keep migration discovery limited to the menus shown in the import UI.
     // Match their actual IDs/names instead of broad words such as "menu" or
@@ -164,58 +154,48 @@ static std::vector<MenuSettingsSource> findMenuSettingsSources() {
         return {};
     };
 
-    // Scan both Geode's per-mod config folder and the mod's save folder. Many
-    // menus keep exported profiles below version/profile subfolders rather than
-    // at a fixed config.json path. Bound depth, count, and file size so a broken
-    // or unrelated mod cannot make startup discovery expensive.
+    // Keep launch-time discovery deliberately shallow. Walking every JSON file
+    // under other mods' save folders can hit large or malformed profile trees
+    // while Geometry Dash is still building its first menu. The import action
+    // itself can inspect the selected file after the user confirms.
     for (auto* installed : geode::Loader::get()->getAllMods()) {
         if (!installed) continue;
         auto id = std::string(installed->getID());
         auto name = std::string(installed->getMetadata().getName());
-        auto const displayName = name.empty() ? id : name;
         auto const menuName = identifyMenu(id, name, installed->getVersion().toVString());
         if (menuName.empty()) continue;
         bool const megaHack = menuName.starts_with("Mega Hack");
-        detectedMenus.emplace(menuName);
+        auto sourceIt = std::find_if(sources.begin(), sources.end(), [&](auto const& source) {
+            return source.name == menuName;
+        });
+        if (sourceIt == sources.end()) {
+            sources.push_back({menuName, {}, megaHack});
+            sourceIt = std::prev(sources.end());
+        }
+        if (!sourceIt->path.empty()) continue;
 
-        size_t examined = 0;
-        auto inspectDirectory = [&](std::filesystem::path const& root) {
-            if (root.empty() || examined >= 24) return;
-            std::error_code ec;
-            if (!std::filesystem::is_directory(root, ec)) return;
-            auto options = std::filesystem::directory_options::skip_permission_denied;
-            std::filesystem::recursive_directory_iterator it(root, options, ec), end;
-            for (; it != end && examined < 24; it.increment(ec)) {
-                if (ec) { ec.clear(); continue; }
-                auto depth = it.depth();
-                if (it->is_directory(ec) && depth >= 3) it.disable_recursion_pending();
-                if (ec || !it->is_regular_file(ec) || it->path().extension() != ".json") continue;
-                ++examined;
-                auto fileSize = it->file_size(ec);
-                if (ec || fileSize == 0 || fileSize > 4 * 1024 * 1024) { ec.clear(); continue; }
-                auto parsed = geode::utils::file::readJson(it->path());
-                if (parsed.isErr() || !parsed.unwrap().isObject()) continue;
-
-                auto const& json = parsed.unwrap();
-                bool const megaFormat = megaHack &&
-                    (json["PROFILES"].isObject() || json["V_DECIMAL"].isObject() || json["V_BOOL"].isObject());
-                auto compatibleCount = countCompatibleSettings(json);
-                // Ignore unrelated/unrecognized configs. Keep only a real
-                // Mega Hack profile or a file with compatible settings.
-                if (!megaFormat && compatibleCount == 0) continue;
-                auto normalizedPath = it->path().lexically_normal().string();
-                if (!seenPaths.emplace(normalizedPath).second) continue;
-                size_t const score = compatibleCount + (megaFormat ? 1000000 : 0);
-                auto candidate = MenuSettingsSource{menuName, it->path(), megaFormat};
-                auto existing = bestSources.find(menuName);
-                if (existing == bestSources.end() || score > existing->second.second) {
-                    bestSources[menuName] = {std::move(candidate), score};
-                }
+        std::vector<std::filesystem::path> roots = {installed->getSaveDir(), installed->getConfigDir(false)};
+        std::vector<std::filesystem::path> candidates;
+        for (auto const& root : roots) {
+            if (root.empty()) continue;
+            if (megaHack) {
+                candidates.push_back(root / "v9" / "hackpro.json");
+                candidates.push_back(root / "hackpro.json");
             }
-        };
+            for (auto const* filename : {"saved.json", "settings.json", "config.json", "profiles.json", "profile.json"}) {
+                candidates.push_back(root / filename);
+            }
+        }
 
-        inspectDirectory(installed->getSaveDir());
-        inspectDirectory(installed->getConfigDir(false));
+        for (auto const& candidate : candidates) {
+            std::error_code ec;
+            if (!std::filesystem::is_regular_file(candidate, ec)) continue;
+            auto size = std::filesystem::file_size(candidate, ec);
+            if (ec || size == 0 || size > 4 * 1024 * 1024) continue;
+            sourceIt->path = candidate;
+            sourceIt->megaHack = megaHack;
+            break;
+        }
     }
 
 #ifdef GEODE_IS_WINDOWS
@@ -231,29 +211,17 @@ static std::vector<MenuSettingsSource> findMenuSettingsSources() {
         }) {
             std::error_code ec;
             if (!std::filesystem::is_regular_file(path, ec)) continue;
-            auto parsed = geode::utils::file::readJson(path);
-            if (parsed.isErr() || !parsed.unwrap().isObject()) continue;
-            auto const& json = parsed.unwrap();
-            if (!json["PROFILES"].isObject() && !json["V_DECIMAL"].isObject() && !json["V_BOOL"].isObject()) continue;
-            auto normalizedPath = path.lexically_normal().string();
-            if (seenPaths.emplace(normalizedPath).second) {
-                auto const menuName = identifyMenu("absolllute.megahack", "Mega Hack", "v9");
-                detectedMenus.emplace(menuName);
-                bestSources[menuName] = {MenuSettingsSource{menuName, path, true}, 1000000};
-            }
+            auto size = std::filesystem::file_size(path, ec);
+            if (ec || size == 0 || size > 4 * 1024 * 1024) continue;
+            auto const menuName = identifyMenu("absolllute.megahack", "Mega Hack", "v9");
+            auto source = std::find_if(sources.begin(), sources.end(), [&](auto const& item) {
+                return item.name == menuName;
+            });
+            if (source == sources.end()) sources.push_back({menuName, path, true});
+            else { source->path = path; source->megaHack = true; }
         }
     }
 #endif
-
-    // Add each recognized menu once, even if it has no saved settings file or
-    // keeps several profile JSON files. Prefer the most compatible candidate.
-    std::vector<MenuSettingsSource> sources;
-    sources.reserve(detectedMenus.size());
-    for (auto const& name : detectedMenus) {
-        auto source = bestSources.find(name);
-        if (source != bestSources.end()) sources.push_back(std::move(source->second.first));
-        else sources.push_back({name, {}, false});
-    }
     return sources;
 }
 
@@ -266,18 +234,25 @@ static size_t importMenuSettings(MenuSettingsSource const& source) {
 
     if (!source.megaHack) {
         auto& current = config::getStorage();
-        std::function<void(matjson::Value const&)> visit = [&](matjson::Value const& node) {
-            if (!node.isObject()) return;
-            for (auto const& entry : node) {
+        if (!current.isObject()) return 0;
+        std::vector<std::pair<matjson::Value const*, size_t>> pending = {{&json, 0}};
+        size_t visited = 0;
+        while (!pending.empty() && visited < 50000) {
+            auto [node, depth] = pending.back();
+            pending.pop_back();
+            if (!node || depth > 12 || (!node->isObject() && !node->isArray()) || node->size() == 0) continue;
+            for (auto const& entry : *node) {
+                if (++visited >= 50000) break;
                 auto key = entry.getKey();
                 if (key && current.contains(*key) && current[*key].type() == entry.type()) {
                     current.set(*key, entry);
                     config::executeCallbacks(*key);
                     ++imported;
-                } else if (entry.isObject()) visit(entry);
+                } else if (entry.isObject() || entry.isArray()) {
+                    pending.emplace_back(&entry, depth + 1);
+                }
             }
-        };
-        visit(json);
+        }
         return imported;
     }
 
@@ -424,17 +399,27 @@ static void toggleMenu(keybinds::KeyEvent evt = {}) {
 class $modify(ClearCacheGMHook, GameManager) {
     void reloadAllStep5() {
         GameManager::reloadAllStep5();
-        utils::purgeAllSingletons();
-        gui::blur::cleanup();
-        #ifdef ECLIPSE_USE_FLOATING_BUTTON
-        gui::FloatingButton::get()->reloadSprite();
-        #endif
     }
 };
 
 class $modify(EclipseButtonMLHook, MenuLayer) {
     bool init() override {
         if (!MenuLayer::init()) return false;
+        // Geode loads mod binaries before AppDelegate and the initial scene are
+        // ready. Applying a non-default screen mode from $on_mod(Loaded) calls
+        // GameManager::reloadAll too early and crashes SceneSwitch2. Defer the
+        // first display-mode change until the main menu exists.
+        if (!s_initialDisplayModeQueued) {
+            auto mode = geode::Mod::get()->getSettingValue<std::string>("display-mode");
+            if (mode == "Windowed") {
+                s_initialDisplayModeQueued = true;
+            } else if (AppDelegate::get()) {
+                s_initialDisplayModeQueued = true;
+                geode::queueInMainThread([mode = std::move(mode)] {
+                    applyDisplayMode(mode);
+                });
+            }
+        }
         // Queue the import prompt during layer initialization. PopupManager waits
         // until the scene transition and any existing dialogs have finished.
         promptForMenuSettingsImport();
@@ -858,18 +843,6 @@ $on_mod(Loaded) {
         );
     });
 
-    auto applyDisplayMode = [](std::string const& mode) {
-        auto* manager = GameManager::sharedState();
-        if (!manager) return;
-        if (mode == "Fullscreen") {
-            manager->switchScreenMode(true, false, true, false);
-        } else if (mode == "Borderless Classic") {
-            manager->switchScreenMode(false, true, true, false);
-        } else {
-            manager->switchScreenMode(false, false, true, false);
-        }
-    };
-    applyDisplayMode(mod->getSettingValue<std::string>("display-mode"));
     geode::listenForSettingChanges<std::string>("display-mode", applyDisplayMode);
 }
 

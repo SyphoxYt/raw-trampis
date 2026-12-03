@@ -108,7 +108,10 @@ struct MemoryEntry {
 class MemoryTracker {
 public:
     MemoryTracker() {
-        m_memoryLog.reserve(0x500000);
+        // This tracker is a global, so reserving millions of entries here
+        // allocates hundreds of megabytes during DLL startup even when the
+        // feature is unused. Keep startup light and cap the live rewind log.
+        m_memoryLog.reserve(4096);
         SYSTEM_INFO si;
         GetSystemInfo(&si);
         m_pageSize = si.dwPageSize;
@@ -171,6 +174,13 @@ public:
         entry.data = std::move(data);
 
         std::lock_guard<std::mutex> lock(m_memoryLogMutex);
+        constexpr size_t kMaxMemoryEntries = 250'000;
+        if (m_memoryLog.size() >= kMaxMemoryEntries) {
+            // Drop the oldest quarter in one batch to retain recent rewind
+            // history without paying the cost of erasing on every write.
+            auto const dropCount = kMaxMemoryEntries / 4;
+            m_memoryLog.erase(m_memoryLog.begin(), m_memoryLog.begin() + dropCount);
+        }
         m_memoryLog.push_back(std::move(entry));
     }
 

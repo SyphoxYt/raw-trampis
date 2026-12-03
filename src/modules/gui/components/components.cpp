@@ -310,6 +310,11 @@ namespace eclipse::gui {
         return this;
     }
 
+    void FloatToggleComponent::addOptions(FunctionRef<void(MenuTab*)> options) {
+        m_options = std::make_unique<MenuTab>(m_title, false);
+        options(m_options.get());
+    }
+
     FloatToggleComponent* FloatToggleComponent::setDescription(std::string description) {
         m_description = std::move(description);
         return this;
@@ -339,6 +344,7 @@ namespace eclipse::gui {
     std::string const& FloatToggleComponent::getId() const { return m_id; }
     std::string const& FloatToggleComponent::getTitle() const { return m_title; }
     bool FloatToggleComponent::hasKeybind() const { return m_hasKeybind; }
+    MenuTab* FloatToggleComponent::getOptions() const { return m_options.get(); }
     float FloatToggleComponent::getMin() const { return m_min; }
     float FloatToggleComponent::getMax() const { return m_max; }
     std::string const& FloatToggleComponent::getFormat() const { return m_format; }

@@ -41,7 +41,8 @@ namespace eclipse::hacks::Global {
                ->callback([](bool v) {
                 #ifdef GEODE_IS_WINDOWS
                    utils::get<GameManager>()->setGameVariable(GameVar::VerticalSync, v);
-                   utils::get<AppDelegate>()->toggleVerticalSync(v);
+                   if (auto* appDelegate = utils::get<AppDelegate>())
+                       appDelegate->toggleVerticalSync(v);
                 #else
                    toggleSDLVSync(v);
                 #endif

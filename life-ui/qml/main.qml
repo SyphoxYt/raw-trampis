@@ -106,7 +106,12 @@ Item {
     }
 
     function toggleFromShortcut() {
-        if (!LifeBackend.panelVisible || isClosing) {
+        if (isClosing) {
+            closeFinishTimer.stop()
+            isClosing = false
+            LifeBackend.setPanelVisibleState(true)
+            openDashboard()
+        } else if (!LifeBackend.panelVisible) {
             LifeBackend.setPanelVisibleState(true)
             openDashboard()
         } else if (isMinimized) {

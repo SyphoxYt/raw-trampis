@@ -1,5 +1,7 @@
 #pragma once
 #include "BaseComponentNode.hpp"
+#include <modules/gui/cocos/nodes/CCMenuItemExt.hpp>
+#include <modules/gui/cocos/popup/options-popup.hpp>
 
 #include <modules/gui/components/float-toggle.hpp>
 #include <modules/gui/theming/manager.hpp>
@@ -10,6 +12,7 @@ namespace eclipse::gui::cocos {
         CCMenuItemToggler* m_toggler = nullptr;
         TranslatedLabel* m_label = nullptr;
         CCMenuItemSpriteExtra* m_infoButton = nullptr;
+        CCMenuItemSpriteExtra* m_settingsButton = nullptr;
         geode::TextInput* m_textInput = nullptr;
 
     public:
@@ -33,6 +36,20 @@ namespace eclipse::gui::cocos {
             this->addChildAtPosition(m_toggler, geode::Anchor::Left, { 15.f, 0.f });
 
             auto labelSize = (width * 0.6f) - 35.f;
+            auto offset = 0.f;
+            auto inputOffset = -70.f;
+
+            if (auto options = m_component->getOptions()) {
+                m_settingsButton = createSpriteExtra(
+                    createButton("settings.png"_spr, 0.35f),
+                    [options](auto) { OptionsPopup::create(*options)->show(); }
+                );
+                m_settingsButton->setAnchorPoint({ 0.5f, 0.5f });
+                this->addChildAtPosition(m_settingsButton, geode::Anchor::Right, { -15.f, 0.f });
+                labelSize -= 25.f;
+                offset = -25.f;
+                inputOffset = -105.f;
+            }
 
             if (!m_component->getDescription().empty()) {
                 auto spr = cocos2d::CCSprite::createWithSpriteFrameName("info.png"_spr);
@@ -43,7 +60,7 @@ namespace eclipse::gui::cocos {
                 );
                 m_infoButton->setAnchorPoint({ 0.5, 0.5f });
                 m_infoButton->setColor(tm->getCheckboxCheckmarkColor().toCCColor3B());
-                this->addChildAtPosition(m_infoButton, geode::Anchor::Right, { -10.f, 0.f });
+                this->addChildAtPosition(m_infoButton, geode::Anchor::Right, { offset - 10.f, 0.f });
                 labelSize -= 15.f;
             }
 
@@ -59,7 +76,7 @@ namespace eclipse::gui::cocos {
             m_textInput->setDelegate(this);
             m_textInput->setString(fmt::to_string(m_component->getValue()));
             m_textInput->setScale(0.85f);
-            this->addChildAtPosition(m_textInput, geode::Anchor::Right, { -70.f, 0.f });
+            this->addChildAtPosition(m_textInput, geode::Anchor::Right, { inputOffset, 0.f });
 
             return true;
         }
