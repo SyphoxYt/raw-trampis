@@ -1,4 +1,12 @@
-# RawTrampis Pro v6.2.0
+# RawTrampis Pro v6.2.1
+
+## v6.2.1
+
+### Fixed
+- Route ImGui mouse-wheel movement directly to the tab content under the pointer. This avoids scroll capture getting stuck on another window or after menu animations and Auto Sort, and keeps scrolling usable with modifier state set.
+
+### Release
+- Updated source/package and Life versions, visible labels, description, README, About, changelog, release notes, and publisher staging to v6.2.1. Built locally for testing; not published.
 
 ## v6.2.0
 

@@ -1,6 +1,16 @@
 # RawTrampis Pro — Release History
 
-This changelog records the project’s user-visible changes from v1.0.0 through v6.2.0. Changes are grouped by category for quick scanning.
+This changelog records the project’s user-visible changes from v1.0.0 through v6.2.1. Changes are grouped by category for quick scanning.
+
+## v6.2.1 — ImGui Tab Scrolling
+
+### Fixed
+- **Direct tab wheel routing:** handle vertical and horizontal wheel movement inside the hovered ImGui tab child rather than relying on ImGui's global wheeling-window lock. This prevents a different tab/window from retaining scroll ownership across menu transitions and Auto Sort.
+- **Modifier-safe scrolling:** keep tab content scrollable even when Ctrl is held or its state was left stale by a keybind capture. The ImGui menu does not use Ctrl+wheel for zoom.
+- **Hidden scrollbar preserved:** retain wheel scrolling while keeping the tab scrollbar visually hidden.
+
+### Release metadata
+- Synced source, package, in-menu labels, Life bundle labels, description, README, About, release notes, and publisher staging to v6.2.1. Built and installed locally; not published.
 
 ## v6.2.0 — Layout, Scaling, and Theme Validation
 

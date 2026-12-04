@@ -83,7 +83,7 @@ if errorlevel 2 (
 echo.
 echo [2/4] Committing and pushing tracked changes to GitHub...
 git add -u
-rem Explicitly stage the complete v6.2.0 release set and this release's source changes.
+rem Explicitly stage the complete v6.2.1 release set and this release's source changes.
 git add -- README.md about.md changelog.md mod.json publish_release.bat validate_release.ps1 "%RELEASE_NOTES%"
 git add -- build.ps1 cmake/Translations.cmake src/hacks/Bot/MemoryPracticeFix.cpp src/hacks/Level/AutoDeafen.cpp local-translations/translations/en_US.lang.json local-translations/translations/ar_SA.lang.json
 git add -- src/hacks/Global/StretchResolution.cpp

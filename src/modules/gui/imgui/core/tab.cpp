@@ -13,16 +13,31 @@ namespace eclipse::gui::imgui {
         ImGui::Columns(1, nullptr, false);
 
         ImGui::PushStyleVar(7, 15.f);
-        // Let ImGui route wheel input to the child under the pointer. The old
-        // manual routing combined NoScrollWithMouse with a parent-window hover
-        // check, which dropped wheel events when a tab was clipped, paused, or
-        // overlapped by another menu window. Keep the scrollbar hidden while
-        // retaining ImGui's native wheel scrolling.
-        ImGui::BeginChild((m_title + "-tab").c_str(), ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetContentRegionAvail().y), false,
-                          ImGuiWindowFlags_NoScrollbar);
+        // Route wheel movement directly to the hovered tab child. Native ImGui
+        // wheel routing intentionally ignores Ctrl+wheel and can retain a
+        // wheeling-window lock across menu animations/Auto Sort. The menu has
+        // no Ctrl+wheel zoom behavior, so handle the child scroll explicitly.
+        bool const visible = ImGui::BeginChild(
+            (m_title + "-tab").c_str(),
+            ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetContentRegionAvail().y),
+            false,
+            ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse
+        );
         ImGui::PopStyleVar();
 
-        m_drawCallback();
+        if (visible) {
+            auto& io = ImGui::GetIO();
+            if (ImGui::IsWindowHovered()) {
+                auto const step = ImGui::GetFontSize() * 5.f;
+                if (io.MouseWheel != 0.f && ImGui::GetScrollMaxY() > 0.f) {
+                    ImGui::SetScrollY(ImGui::GetScrollY() - io.MouseWheel * step);
+                }
+                if (io.MouseWheelH != 0.f && ImGui::GetScrollMaxX() > 0.f) {
+                    ImGui::SetScrollX(ImGui::GetScrollX() - io.MouseWheelH * step);
+                }
+            }
+            m_drawCallback();
+        }
 
         ImGui::EndChild();
     }

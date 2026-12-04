@@ -1,6 +1,15 @@
-# RawTrampis Pro v6.2.0
+# RawTrampis Pro v6.2.1
 
 RawTrampis Pro is Trampis’s Geometry Dash 2.2081 / Geode 5.11.2 gameplay, creator, replay, customization, and career-tracking toolkit. It includes RAWTRAMPIS LIFE built with Qt 6.8.3 + QML, stretched-aspect modes, MegaHack-compatible settings import, Frame Extrapolation, and a configurable ImGui interface.
+
+## v6.2.1 changes
+
+### Fixed
+- **ImGui tab scrolling:** route wheel input directly to the hovered tab content, independent of other open windows, stale wheel ownership, Ctrl modifier state, menu open/close transitions, and Auto Sort animations. Keep the scrollbar hidden.
+- **Scrolling in gameplay and menus:** apply the same hovered-tab scroll behavior while playing, paused, opening/closing the overlay, and after tabs are auto-sorted.
+
+### Release
+- Updated source/package and RAWTRAMPIS LIFE versions, visible labels, description, README, About, detailed changelog, release notes, and publisher staging to v6.2.1. Built and installed locally for testing; not published.
 
 ## v6.2.0 changes
 
