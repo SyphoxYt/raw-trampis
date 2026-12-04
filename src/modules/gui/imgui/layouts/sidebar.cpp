@@ -1,4 +1,5 @@
 #include "sidebar.hpp"
+#include <algorithm>
 #include <modules/gui/gui.hpp>
 #include <modules/gui/components/base-component.hpp>
 #include <modules/gui/imgui/imgui.hpp>
@@ -24,15 +25,22 @@ namespace eclipse::gui::imgui {
 
     void SidebarLayout::recalculateSize(bool first) {
         auto screenSize = ImGui::GetIO().DisplaySize;
+        if (screenSize.x <= 0.f || screenSize.y <= 0.f) return;
 
-        auto initialSize = ImVec2(first ? 165 * ThemeManager::get()->getGlobalScale() : 250, 700);
-        auto xRatio = screenSize.x / 1280;
-        auto yRatio = screenSize.y / 720;
-        auto ratio = std::min(xRatio, yRatio);
-        auto scaledSize = ImVec2(initialSize.x * ratio, initialSize.y * ratio);
-
+        auto const scale = ThemeManager::get()->getGlobalScale();
+        // The layout was authored against 1280x720, while global DPI scaling
+        // uses 1920x1080. Convert its reference dimensions into that scale
+        // space, then apply the user's UI scale exactly once.
+        auto const layoutScale = scale * 1.5f;
+        auto const margin = 10.f * scale;
+        auto const maxHeight = std::max(120.f, screenSize.y - 2.f * margin);
+        auto const height = std::min(700.f * layoutScale, maxHeight);
+        auto const leftWidth = std::min(165.f * layoutScale, screenSize.x * 0.32f);
+        auto const secondX = leftWidth + 2.f * margin;
+        auto const rightWidth = std::max(120.f, std::min(250.f * layoutScale, screenSize.x - secondX - margin));
+        auto scaledSize = ImVec2(first ? leftWidth : rightWidth, height);
         ImGui::SetWindowSize(scaledSize);
-        ImGui::SetWindowPos(ImVec2(first ? 10 : (screenSize.x - scaledSize.x - 10), screenSize.y / 2 - scaledSize.y / 2));
+        ImGui::SetWindowPos(ImVec2(first ? margin : secondX, (screenSize.y - height) * 0.5f));
     }
 
     void SidebarLayout::draw() {
@@ -58,7 +66,7 @@ namespace eclipse::gui::imgui {
             ImGui::BeginChild("Logo", ImVec2(160 * scale, 50 * scale));
             ImGui::SameLine();
 
-            ImGui::SetCursorPosY(11);
+            ImGui::SetCursorPosY(11 * scale);
             ImGui::TextUnformatted("RawTrampis Pro");
 
             ImGui::EndChild();

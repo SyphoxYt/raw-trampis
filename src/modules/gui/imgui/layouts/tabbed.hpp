@@ -20,7 +20,7 @@ namespace eclipse::gui::imgui {
         static ImVec2 randomWindowPosition(Window const& window);
         std::vector<std::pair<Window*, ImVec2>> getStackedPositions();
         void stackWindows();
-        void resetWindowPositions();
+        bool resetWindowPositions();
 
     private:
         std::vector<Window> m_windows;
@@ -28,5 +28,9 @@ namespace eclipse::gui::imgui {
         uint8_t m_preloadStep = 0;
         bool m_needsInitialStack = false;
         bool m_wasDraggingWindow = false;
+        bool m_hasLayoutMetrics = false;
+        bool m_validateLayoutAfterMetricChange = false;
+        ImVec2 m_lastDisplaySize{};
+        float m_lastGlobalScale = 1.f;
     };
 }

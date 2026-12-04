@@ -287,6 +287,15 @@ namespace eclipse::gui::imgui {
         #endif
         m_insideDraw = false;
         m_closeAnimationRemaining = std::max(0.f, m_closeAnimationRemaining - ImGui::GetIO().DeltaTime);
+        // ImGuiCocos stays initialized while the menu is closed. Clear stale
+        // capture flags at the end of the close frame so the backend cannot
+        // swallow Geometry Dash's wheel events after a keybind toggles the UI.
+        if (!m_isOpened && !life::isOverlayVisible()) {
+            auto& io = ImGui::GetIO();
+            io.WantCaptureMouse = false;
+            io.WantCaptureKeyboard = false;
+            io.WantTextInput = false;
+        }
         setLayoutMode(m_queuedMode);
     }
 

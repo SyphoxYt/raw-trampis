@@ -1,6 +1,32 @@
-# RawTrampis Pro v6.1.8
+# RawTrampis Pro v6.2.0
 
 RawTrampis Pro is Trampis’s Geometry Dash 2.2081 / Geode 5.11.2 gameplay, creator, replay, customization, and career-tracking toolkit. It includes RAWTRAMPIS LIFE built with Qt 6.8.3 + QML, stretched-aspect modes, MegaHack-compatible settings import, Frame Extrapolation, and a configurable ImGui interface.
+
+## v6.2.0 changes
+
+### Fixed
+- **First-boot sort:** measure all tabs expanded and off-screen before invoking the same sort-and-save routine used by Auto Sort Tabs.
+- **Collapsed panel sizing:** retain expanded dimensions when tabs are collapsed so layout calculations do not use title-bar-only sizes.
+- **Scaling after settings changes:** update remembered collapsed-panel dimensions after UI Scale changes and revalidate bounds and overlaps.
+- **Theme loading safety:** validate theme schema before mutating active theme state, and clamp imported font size before applying it to ImGui.
+- **Scroll after rebinding:** stop copying stale Ctrl/Shift/Alt flags from Cocos into ImGui every frame. Modifier changes now remain driven by keyboard events, so a held/stale Control flag cannot disable wheel scrolling after changing a keybind.
+
+### Release
+- Synced source/package and RAWTRAMPIS LIFE versions, visible labels, description, README, About, detailed changelog, release notes, and publisher staging to v6.2.0. Built and installed locally for testing; not published.
+
+
+## v6.1.9 changes
+
+### Fixed
+- **Keybind and scroll recovery:** synchronize ImGui modifier state from actual key press/release state after keybind events, preventing a stale Control modifier from turning wheel scrolling into window zoom until another key is pressed.
+- **Closed-menu input capture:** clear stale ImGui mouse/keyboard capture after the menu closes so a menu hotkey change cannot leave Geometry Dash wheel input intercepted.
+- **Responsive layout scaling:** make Sidebar and Panel frame sizes use the same effective scale as their contents, include the user's UI Scale setting, clamp frames to the visible game area, and cap extreme combined scaling at 2.5x.
+
+### Changed
+- **Legacy controls placement:** move Legacy Wave Trail into Level beside Legacy Trail and the other legacy options. Its rendering still targets the player wave trail.
+
+### Release
+- Updated source/package version, in-menu version label, Life version labels, description, README, About, changelog, release notes, and publisher staging to v6.1.9. Built and installed locally for testing; not published.
 
 ## v6.1.8 changes
 

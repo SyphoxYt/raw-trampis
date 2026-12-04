@@ -114,6 +114,13 @@ namespace eclipse::gui {
         }
 
         auto json = std::move(res).unwrap();
+        auto details = json["details"];
+        auto schemaResult = details["schema"].as<int>();
+        if (schemaResult.isErr() || schemaResult.unwrap() != THEME_SCHEMA_VERSION) {
+            geode::log::error("Theme file has an unsupported or invalid schema: {}", path);
+            return false;
+        }
+
         // A theme is a palette/presentation preset. Switching it while the menu
         // is open must not recreate the renderer or replace the active layout.
         auto& engine = Engine::get();
@@ -121,12 +128,7 @@ namespace eclipse::gui {
         auto activeRenderer = m_renderer;
         auto activeLayout = m_layoutMode;
         setDefaults();
-        auto details = json["details"];
-
-        int schemaVersion = 0;
-        try_assign(schemaVersion, details, "schema");
-        if (schemaVersion != THEME_SCHEMA_VERSION) return false;
-        m_schemaVersion = schemaVersion;
+        m_schemaVersion = schemaResult.unwrap();
 
         try_assign(m_themeName, details, "name");
         try_assign(m_themeDescription, details, "description");
@@ -145,7 +147,8 @@ namespace eclipse::gui {
             if (layout && *layout >= 0 && *layout <= 2)
                 this->setLayoutMode(static_cast<imgui::LayoutMode>(*layout));
         }
-        if (theme) this->setComponentTheme(static_cast<imgui::ComponentTheme>(*theme));
+        if (theme && *theme >= 0 && *theme <= static_cast<int>(imgui::ComponentTheme::OpenHack))
+            this->setComponentTheme(static_cast<imgui::ComponentTheme>(*theme));
 
         // force renderer to cocos2d on launch
         #if defined(ECLIPSE_DEBUG_BUILD) && defined(GEODE_IS_MOBILE)
@@ -160,6 +163,7 @@ namespace eclipse::gui {
 
         float fontSize = m_fontSize;
         try_assign(fontSize, other, "fontSize");
+        fontSize = std::clamp(fontSize, 10.f, 64.f);
         this->setFontSize(fontSize);
         if (auto imgui = imgui::ImGuiRenderer::get()) imgui->reload();
 
@@ -175,11 +179,30 @@ namespace eclipse::gui {
         try_assign(m_horizontalInnerSpacing, other, "horizontalInnerSpacing");
         try_assign(m_indentSpacing, other, "indentSpacing");
 
+        // Treat values from imported or hand-edited theme files like normal UI
+        // inputs. Invalid extremes can otherwise generate zero/negative font,
+        // border, padding, or blur sizes and break ImGui's layout assertions.
+        m_uiScale = std::clamp(m_uiScale, 0.75f, 2.f);
+        m_fontSize = fontSize;
+        m_borderSize = std::clamp(m_borderSize, 0.f, 16.f);
+        m_framePadding = std::clamp(m_framePadding, 0.f, 40.f);
+        m_frameRounding = std::clamp(m_frameRounding, 0.f, 80.f);
+        m_windowMargin = std::clamp(m_windowMargin, 0.f, 100.f);
+        m_windowRounding = std::clamp(m_windowRounding, 0.f, 80.f);
+        m_windowPadding = std::clamp(m_windowPadding, 0.f, 80.f);
+        m_verticalSpacing = std::clamp(m_verticalSpacing, 0.f, 80.f);
+        m_horizontalSpacing = std::clamp(m_horizontalSpacing, 0.f, 80.f);
+        m_verticalInnerSpacing = std::clamp(m_verticalInnerSpacing, 0.f, 80.f);
+        m_horizontalInnerSpacing = std::clamp(m_horizontalInnerSpacing, 0.f, 80.f);
+        m_indentSpacing = std::clamp(m_indentSpacing, 0.f, 80.f);
+
         // blur
         auto blur = json["blur"];
         try_assign(m_enableBlur, blur, "blurEnabled");
         try_assign(m_blurSpeed, blur, "blurSpeed");
         try_assign(m_blurRadius, blur, "blurRadius");
+        m_blurSpeed = std::clamp(m_blurSpeed, 0.f, 10.f);
+        m_blurRadius = std::clamp(m_blurRadius, 0.f, 32.f);
 
         // overrides
         auto colors = json["colors"];
@@ -312,8 +335,11 @@ namespace eclipse::gui {
         } else {
             GEODE_MACOS(ret /= geode::utils::getDisplayFactor();)
         }
-        if (!std::isfinite(ret) || ret < 0.5f) return 0.5f;
-        return ret;
+        // A very large window/display factor multiplied by the manual UI scale
+        // used to produce unusable multi-hundred-pixel widgets. Keep the
+        // slider responsive while bounding the effective rendered scale.
+        if (!std::isfinite(ret)) return 1.f;
+        return std::clamp(ret, 0.5f, 2.5f);
     }
 
     std::optional<ThemeMeta> ThemeManager::checkTheme(std::filesystem::path const& path) {
@@ -324,6 +350,8 @@ namespace eclipse::gui {
 
         auto json = res.unwrap();
         auto details = json["details"];
+        auto schema = json_try_get<int>(details, "schema");
+        if (!schema || *schema != THEME_SCHEMA_VERSION) return std::nullopt;
         auto name = json_try_get<std::string>(details, "name");
         if (!name) return std::nullopt;
         Color main(0.08f, 0.12f, 0.2f);

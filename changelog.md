@@ -1,6 +1,31 @@
 # RawTrampis Pro — Release History
 
-This changelog records the project’s user-visible changes from v1.0.0 through v6.1.8. Changes are grouped by category for quick scanning.
+This changelog records the project’s user-visible changes from v1.0.0 through v6.2.0. Changes are grouped by category for quick scanning.
+
+## v6.2.0 — Layout, Scaling, and Theme Validation
+
+### Fixed
+- **First-boot sort:** measure all tabs expanded, including saved-collapsed and off-screen panels, before running the exact Auto Sort placement and save routine.
+- **Collapsed panel dimensions:** retain expanded sizes when panels are collapsed to keep sorting and overlap checks accurate.
+- **Settings-driven scaling:** update remembered collapsed dimensions after UI Scale changes and revalidate viewport bounds and overlaps.
+- **Invalid themes:** validate schema before changing active theme state; clamp font size before applying imported values to ImGui.
+- **Scroll after keybind changes:** remove the Cocos backend's per-frame modifier overwrite. Stale Control state after a captured key release could cause ImGui to ignore all mouse-wheel scrolling.
+
+### Release metadata
+- Sync source, package, Life labels, description, README, About, release notes, and publisher staging to v6.2.0. Built and installed locally; not published.
+
+## v6.1.9 — Keybind Scrolling and UI Scaling
+
+### Fixed
+- **Modifier state after keybind changes:** update ImGui's Ctrl, Shift, and Alt state from actual key down/up state after RawTrampis processes keyboard events. This clears a Control modifier that could remain latched and interfere with scrolling until another key (often Tab) was pressed.
+- **Stale input capture after closing:** clear ImGui mouse, keyboard, and text capture flags after the menu closes, so the initialized overlay does not keep consuming Geometry Dash input based on its previous frame.
+- **Sidebar, Panel, and global scaling:** use a shared effective scale based on the 1280×720 layout reference and ImGui's 1920×1080 DPI reference. User UI Scale now affects the outer layouts as well as their controls, frames are constrained to the viewport, and pathological DPI/UI-scale combinations are capped at 2.5x.
+
+### Changed
+- **Legacy Wave Trail placement:** move the toggle into Level beside Legacy Trail and the other legacy controls. The underlying renderer continues to draw the player's HardStreak.
+
+### Release metadata
+- Updated source and Life versions, in-menu labels, description, README, About, release notes, and publisher staging to v6.1.9. Built and installed locally for testing; not published.
 
 ## v6.1.8 — Tab Layout, Scrolling, and Wave/CBF Options
 

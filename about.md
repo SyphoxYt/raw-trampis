@@ -1,6 +1,28 @@
-# RawTrampis Pro v6.1.8
+# RawTrampis Pro v6.2.0
 
-RawTrampis Pro is Trampis’s customizable Geometry Dash 2.2081 / Geode 5.11.2 toolkit combining gameplay, creator, replay, interface, and RAWTRAMPIS LIFE career tracking.
+## v6.2.0
+
+### Fixed
+- First launch measures every panel expanded and off-screen before applying the same Auto Sort routine as the interface button.
+- Auto Sort uses preserved expanded dimensions for collapsed tabs; UI Scale changes refresh those dimensions and revalidate the layout.
+- Invalid theme schemas are rejected before active theme state changes, and imported font sizes are clamped before ImGui applies them.
+- Keep mouse-wheel scrolling available after rebinding by no longer overwriting event-driven ImGui modifiers with stale Cocos key state.
+
+### Release
+- Updated source/package and Life versions, visible labels, description, README, About, changelog, release notes, and publisher staging to v6.2.0. Local test build only; not published.
+
+
+## v6.1.9
+
+### Fixed
+- **Keybind and wheel scrolling:** synchronize modifier releases from the key manager and clear stale ImGui capture after menu close. This prevents a remapped menu key or bare Control binding from leaving wheel input stuck until Tab is pressed.
+- **Scaling:** align Sidebar and Panel dimensions with the effective DPI/user scale, keep each layout within the visible viewport, and cap extreme combined scale at 2.5x.
+
+### Changed
+- **Legacy Wave Trail placement:** group it in Level alongside Legacy Trail and the other legacy controls while retaining its player-trail rendering behavior.
+
+### Release
+- Updated source, package, visible version labels, description, README, About, changelog, release notes, and publisher staging to v6.1.9. Built for local testing; not published.
 
 ## v6.1.8
 

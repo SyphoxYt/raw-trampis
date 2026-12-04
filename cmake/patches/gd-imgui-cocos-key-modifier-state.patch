@@ -1,0 +1,17 @@
+diff --git a/src/backend.cpp b/src/backend.cpp
+--- a/src/backend.cpp
++++ b/src/backend.cpp
+@@ -345,8 +345,8 @@ void ImGuiCocos::newFrame() {
+ 		io.AddMousePosEvent(mouse.x, mouse.y);
+ 	}
+ 
+-	auto* kb = director->getKeyboardDispatcher();
+-	io.KeyAlt = kb->getAltKeyPressed() || kb->getCommandKeyPressed(); // look
+-	io.KeyCtrl = kb->getControlKeyPressed();
+-	io.KeyShift = kb->getShiftKeyPressed();
++	// Modifier state is supplied through Geode's KeyboardInputEvent stream.
++	// The Cocos dispatcher can retain a modifier after a keybind capture eats
++	// its release event; copying that stale state into ImGui makes Ctrl+wheel
++	// zoom/capture logic swallow scrolling until another key is pressed.
+ 
+ #ifdef GEODE_IS_MOBILE

@@ -20,7 +20,8 @@ if (NOT ANDROID AND NOT IOS)
     CPMAddPackage(NAME discord-presence GIT_REPOSITORY https://git.eclipse.menu/EclipseMenu/discord-presence GIT_TAG 3b50b08)
 endif()
 
-CPMAddPackage(NAME gd-imgui-cocos GIT_REPOSITORY https://github.com/prevter/gd-imgui-cocos.git GIT_TAG geode)
+CPMAddPackage(NAME gd-imgui-cocos GIT_REPOSITORY https://github.com/prevter/gd-imgui-cocos.git GIT_TAG geode
+    PATCHES ${CMAKE_CURRENT_LIST_DIR}/patches/gd-imgui-cocos-key-modifier-state.patch)
 CPMAddPackage("gh:prevter/msgpack-for-matjson#12edd5a")
 CPMAddPackage("gh:maxnut/GDR-converter#71104a9")
 CPMAddPackage(NAME rift GIT_REPOSITORY https://git.eclipse.menu/EclipseMenu/RIFT GIT_TAG v2.0.2)

@@ -31,10 +31,9 @@ namespace eclipse::gui::imgui {
             // Versioned one-time layout migration: first launch after this
             // update uses the exact same placement algorithm as Auto Sort,
             // even when an older release left apparently-valid positions.
-            // Use a fresh migration key so installs that already ran the
-            // original v6.1.8 layout migration get the corrected Auto Sort
-            // behavior once as well.
-            m_needsInitialStack = !config::get<bool>("menu.initialAutoSort.v618-fix1", false);
+            // Every release gets a fresh first-launch layout migration so new
+            // tabs and corrected size measurements are included automatically.
+            m_needsInitialStack = !config::get<bool>("menu.initialAutoSort.v620", false);
             for (auto &windowState: windowStates) {
                 auto title = windowState["title"].as<std::string>().unwrapOrDefault();
                 auto window = std::ranges::find_if(m_windows, [&title](Window const& w) {
@@ -67,6 +66,9 @@ namespace eclipse::gui::imgui {
                 ImGui::GetStyle().Alpha = 0.f;
                 ImGui::GetStyle().WindowShadowSize = 0.f;
                 for (auto &window: m_windows) {
+                    // Measure every panel expanded, including panels saved as
+                    // collapsed. Auto Sort needs the expanded dimensions.
+                    window.setOpen(true);
                     window.draw(true);
                 }
                 // Load saved window states
@@ -120,7 +122,7 @@ namespace eclipse::gui::imgui {
                         // button so first launch cannot drift from its layout.
                         resetWindowPositions();
                         if (completedInitialSort) {
-                            config::set("menu.initialAutoSort.v618-fix1", true);
+                            config::set("menu.initialAutoSort.v620", true);
                             config::save();
                         }
                     }
@@ -148,12 +150,34 @@ namespace eclipse::gui::imgui {
                         m_actions.push_back(window.animateTo(window.getPosition(), duration, easing));
                     }
                 }
+                m_lastDisplaySize = ImGui::GetIO().DisplaySize;
+                m_lastGlobalScale = ThemeManager::get()->getGlobalScale();
+                m_hasLayoutMetrics = m_lastDisplaySize.x > 0.f && m_lastDisplaySize.y > 0.f;
                 return;
             default:
                 break;
         }
 
         // Run move actions
+        auto const displaySize = ImGui::GetIO().DisplaySize;
+        auto const globalScale = ThemeManager::get()->getGlobalScale();
+        if (displaySize.x > 0.f && displaySize.y > 0.f) {
+            if (m_hasLayoutMetrics &&
+                (std::abs(displaySize.x - m_lastDisplaySize.x) > 1.f ||
+                 std::abs(displaySize.y - m_lastDisplaySize.y) > 1.f ||
+                 std::abs(globalScale - m_lastGlobalScale) > 0.01f)) {
+                if (std::abs(globalScale - m_lastGlobalScale) > 0.01f && m_lastGlobalScale > 0.f) {
+                    auto const scaleRatio = globalScale / m_lastGlobalScale;
+                    for (auto& window : m_windows) {
+                        if (!window.isOpen()) window.scaleRememberedSize(scaleRatio);
+                    }
+                }
+                m_validateLayoutAfterMetricChange = true;
+            }
+            m_lastDisplaySize = displaySize;
+            m_lastGlobalScale = globalScale;
+            m_hasLayoutMetrics = true;
+        }
         bool hadActions = !m_actions.empty();
         auto deltaTime = ImGui::GetIO().DeltaTime;
         for (auto const& action : m_actions)
@@ -177,9 +201,40 @@ namespace eclipse::gui::imgui {
         if (m_needsInitialStack && m_actions.empty() && !isDragging) {
             // Fallback for a display size that was unavailable during the
             // hidden measurement pass. Still share the button's exact path.
-            resetWindowPositions();
-            config::set("menu.initialAutoSort.v618-fix1", true);
-            config::save();
+            if (resetWindowPositions()) {
+                config::set("menu.initialAutoSort.v620", true);
+                config::save();
+            }
+        }
+
+        // A resolution, DPI, or UI Scale change can make previously valid
+        // positions overlap after ImGui recomputes each panel's size. Keep the
+        // user's arrangement when it still fits; re-run the shared Auto Sort
+        // algorithm only if the changed dimensions make it invalid.
+        if (m_validateLayoutAfterMetricChange && m_actions.empty() && !isDragging) {
+            auto const screen = ImGui::GetIO().DisplaySize;
+            bool invalid = false;
+            for (size_t i = 0; i < m_windows.size() && !invalid; ++i) {
+                auto const& a = m_windows[i];
+                auto const& ap = a.getPosition();
+                auto const& as = a.getSize();
+                if (ap.x < 0.f || ap.y < 0.f || ap.x + as.x > screen.x || ap.y + as.y > screen.y) {
+                    invalid = true;
+                    break;
+                }
+                for (size_t j = i + 1; j < m_windows.size(); ++j) {
+                    auto const& b = m_windows[j];
+                    auto const& bp = b.getPosition();
+                    auto const& bs = b.getSize();
+                    if (std::min(ap.x + as.x, bp.x + bs.x) - std::max(ap.x, bp.x) > 12.f &&
+                        std::min(ap.y + as.y, bp.y + bs.y) - std::max(ap.y, bp.y) > 12.f) {
+                        invalid = true;
+                        break;
+                    }
+                }
+            }
+            if (invalid) resetWindowPositions();
+            m_validateLayoutAfterMetricChange = false;
         }
 
         // Persist a completed move immediately, not only when the menu closes.
@@ -275,9 +330,20 @@ namespace eclipse::gui::imgui {
         auto margin = tm->getWindowMargin() * scale;
         ImVec2 screenSize = ImGui::GetIO().DisplaySize;
 
-        float windowWidth = Window::MIN_SIZE.x * scale;
+        float windowWidth = Window::MAX_SIZE.x * scale;
         auto columns = std::max(1, static_cast<int>((screenSize.x - margin) / (windowWidth + margin)));
-        bool const lockBuiltInColumn = firstColumnLock && columns > 1;
+        float builtInColumnHeight = margin;
+        for (auto title : BuiltInWindows) {
+            auto it = std::ranges::find_if(m_windows, [&title](Window const& window) {
+                return window.getTitle() == title;
+            });
+            if (it != m_windows.end()) builtInColumnHeight += it->getSize().y + margin;
+        }
+        // Lock Interface and Keybinds only when both expanded windows fit.
+        // Otherwise they would push the lower one past the screen at large UI
+        // scales and leave it unreachable after Auto Sort/first launch.
+        bool const lockBuiltInColumn = firstColumnLock && columns > 1 &&
+            builtInColumnHeight <= screenSize.y;
 
         float freeSpace = margin;
         if (config::get<"menu.horizontallyCenter", bool>(true)) {
@@ -318,7 +384,9 @@ namespace eclipse::gui::imgui {
             // Set the position
             auto windowColumn = lockBuiltInColumn ? index + 1 : index;
             positions.emplace_back(&window, ImVec2(static_cast<float>(windowColumn) * (windowWidth + margin) + freeSpace, *min));
-            *min += window.getSize().y + margin;
+            auto const shortcutsNudge = window.getTitle() == "tab.shortcuts"
+                ? std::min(8.f * scale, margin * 0.5f) : 0.f;
+            *min += window.getSize().y + margin + shortcutsNudge;
 
             // Update the height
             heights[index] = *min;
@@ -332,7 +400,7 @@ namespace eclipse::gui::imgui {
             return entry.first->getTitle() == "tab.shortcuts";
         });
         if (shortcuts != positions.end()) {
-            auto const alignmentNudge = 8.f * scale;
+            auto const alignmentNudge = std::min(8.f * scale, margin * 0.5f);
             shortcuts->second.x = std::max(margin, shortcuts->second.x - alignmentNudge);
             shortcuts->second.y += alignmentNudge;
         }
@@ -355,7 +423,10 @@ namespace eclipse::gui::imgui {
         }
     }
 
-    void TabbedLayout::resetWindowPositions() {
+    bool TabbedLayout::resetWindowPositions() {
+        auto const screenSize = ImGui::GetIO().DisplaySize;
+        if (screenSize.x <= 0.f || screenSize.y <= 0.f || m_windows.empty()) return false;
+
         m_actions.clear();
         for (auto& [window, target] : getStackedPositions()) {
             window->setPosition(target);
@@ -369,5 +440,6 @@ namespace eclipse::gui::imgui {
         config::set("windows", std::move(windowStates));
         config::save();
         m_needsInitialStack = false;
+        return true;
     }
 }

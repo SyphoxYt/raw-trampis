@@ -32,7 +32,9 @@ namespace eclipse::hacks::Player {
     class $hack(LegacyWaveTrail) {
         void init() override {
             config::setIfEmpty("player.legacywavetrail", false);
-            gui::MenuTab::find("tab.player")
+            // Keep the legacy trail options together in the Level tab; the
+            // rendering hook still targets the player's HardStreak.
+            gui::MenuTab::find("tab.level")
                 ->addToggle("player.legacywavetrail")
                 ->handleKeybinds()
                 ->setDescription();

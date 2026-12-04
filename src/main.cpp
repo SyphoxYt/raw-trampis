@@ -592,7 +592,10 @@ $on_mod(Loaded) {
                 geode::Notification::create("Auto Sort Tabs requires the Tabbed menu layout", geode::NotificationIcon::Warning)->show();
                 return;
             }
-            layout->resetWindowPositions();
+            if (!layout->resetWindowPositions()) {
+                geode::Notification::create("Auto Sort Tabs is waiting for the game display", geode::NotificationIcon::Warning)->show();
+                return;
+            }
             geode::Notification::create("Tabs returned to the default layout", geode::NotificationIcon::Info)->show();
         })->setDescription()->setFlags(ComponentFlags::DisableCocos);
         tab->addButton("rawtrampis.reset-theme")->callback([availableThemes = ThemeManager::listAvailableThemes()] {

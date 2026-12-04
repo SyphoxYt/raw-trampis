@@ -35,7 +35,9 @@ namespace eclipse::gui::imgui {
             }
         }
 
-        if (!m_restorePosition && !isOnScreen())
+        // The hidden first-launch measurement pass must render even saved
+        // off-screen panels so Auto Sort has their real expanded dimensions.
+        if (!m_restorePosition && !isAnimating && !isOnScreen())
             return;
 
         auto tm = ThemeManager::get();
@@ -46,7 +48,8 @@ namespace eclipse::gui::imgui {
         // screen; the auto-stack then uses stale heights and places panels on
         // top of each other after they are clamped back on-screen.
         auto bottomMargin = tm->getWindowMargin();
-        auto safeTop = std::clamp(m_position.y, 0.f, std::max(0.f, screenSize.y - bottomMargin));
+        auto safeTop = isAnimating ? 0.f :
+            std::clamp(m_position.y, 0.f, std::max(0.f, screenSize.y - bottomMargin));
         auto availableHeight = std::max(MIN_SIZE.y * scale, screenSize.y - safeTop - bottomMargin);
         auto maxSizeH = std::min(MAX_SIZE.y * scale, availableHeight);
 
@@ -82,8 +85,11 @@ namespace eclipse::gui::imgui {
         }
         m_wasAnimating = isAnimating;
 
-        m_size = ImGui::GetWindowSize();
+        // Keep the last expanded size when a window is collapsed. Auto Sort
+        // and collision checks need the full content height or collapsed tabs
+        // can be packed together and overlap as soon as the user opens them.
         m_isOpen = !ImGui::IsWindowCollapsed();
+        if (m_isOpen) m_size = ImGui::GetWindowSize();
 
         ImGuiRenderer::get()->endWindow();
     }
@@ -117,6 +123,12 @@ namespace eclipse::gui::imgui {
     ImVec2 const& Window::getSize() const { return m_size; }
 
     void Window::setSize(ImVec2 const& size) { m_size = size; }
+
+    void Window::scaleRememberedSize(float scale) {
+        if (!std::isfinite(scale) || scale <= 0.f) return;
+        m_size.x = std::max(MIN_SIZE.x * scale, m_size.x * scale);
+        m_size.y = std::max(MIN_SIZE.y * scale, m_size.y * scale);
+    }
 
     void Window::applyJson(matjson::Value const& json) {
         if (json.contains("pos")) {

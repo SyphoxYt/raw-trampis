@@ -184,6 +184,22 @@ namespace eclipse::keybinds {
                 case KeyboardInputData::Action::Repeat:
                     break;
             }
+
+            // The ImGui backend derives modifier state from event.modifiers.
+            // On some keybind recaptures (especially a bare Control binding),
+            // the release event can still report the released modifier as set.
+            // Correct the queued ImGui state from the key manager's actual
+            // down-state so Ctrl+wheel cannot remain latched and suppress tab
+            // scrolling until another key (commonly Tab) is pressed.
+            if (ImGui::GetCurrentContext() && gui::Engine::getRendererType() == gui::RendererType::ImGui) {
+                auto& io = ImGui::GetIO();
+                io.AddKeyEvent(ImGuiMod_Ctrl,
+                    isKeyDown(Keys::LeftControl) || isKeyDown(Keys::RightControl));
+                io.AddKeyEvent(ImGuiMod_Shift,
+                    isKeyDown(Keys::LeftShift) || isKeyDown(Keys::RightShift));
+                io.AddKeyEvent(ImGuiMod_Alt,
+                    isKeyDown(Keys::LeftAlt) || isKeyDown(Keys::RightAlt));
+            }
             return ListenerResult::Propagate;
         }, -1).leak();
 

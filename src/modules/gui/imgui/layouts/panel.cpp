@@ -1,4 +1,5 @@
 #include "panel.hpp"
+#include <algorithm>
 #include <modules/gui/gui.hpp>
 #include <modules/gui/components/base-component.hpp>
 #include <modules/gui/imgui/imgui.hpp>
@@ -24,13 +25,16 @@ namespace eclipse::gui::imgui {
 
     void PanelLayout::recalculateSize() {
         auto screenSize = ImGui::GetIO().DisplaySize;
+        if (screenSize.x <= 0.f || screenSize.y <= 0.f) return;
 
-        auto initialSize = ImVec2(800, 600);
-        auto xRatio = screenSize.x / 1280;
-        auto yRatio = screenSize.y / 720;
-        auto ratio = std::min(xRatio, yRatio);
-        auto scaledSize = ImVec2(initialSize.x * ratio, initialSize.y * ratio);
-
+        auto const scale = ThemeManager::get()->getGlobalScale();
+        // Keep the 1280x720 layout dimensions in sync with the global scale's
+        // 1920x1080 reference and the user-selected interface scale.
+        auto const layoutScale = scale * 1.5f;
+        auto const scaledSize = ImVec2(
+            std::min(800.f * layoutScale, screenSize.x * 0.94f),
+            std::min(600.f * layoutScale, screenSize.y * 0.94f)
+        );
         ImGui::SetWindowSize(scaledSize);
         ImGui::SetWindowPos(ImVec2(screenSize.x / 2 - scaledSize.x / 2, screenSize.y / 2 - scaledSize.y / 2));
     }

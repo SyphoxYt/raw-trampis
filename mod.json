@@ -6,7 +6,7 @@
     "android": "2.2081",
     "ios": "2.2081"
   },
-  "version": "v6.1.8",
+  "version": "v6.2.0",
   "id": "rawtrampis.mod",
   "name": "RawTrampis",
   "links": {
@@ -27,7 +27,7 @@
   "developers": [
     "Trampis"
   ],
-  "description": "RawTrampis Pro v6.1.8 adds first-launch Auto Sort layout, reliable tab scrolling, an integrated classic Legacy Wave Trail renderer, Click Between Frames settings, and optional CBF Extrapolate controls. Includes gameplay, creator, replay, stretched-resolution, interface, and Qt 6.8.3 QML Life features.",
+  "description": "RawTrampis Pro v6.2.0 fixes first-boot tab sorting, collapsed-window size tracking, UI scaling and layout revalidation, invalid theme loading, and mouse-wheel scrolling after keybind changes. Includes gameplay, creator, replay, stretched-resolution, interface, and Qt 6.8.3 QML Life features.",
   "early-load": true,
   "resources": {
     "files": [

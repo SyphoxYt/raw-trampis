@@ -52,6 +52,7 @@ namespace eclipse::gui::imgui {
 
         [[nodiscard]] ImVec2 const& getSize() const;
         void setSize(ImVec2 const& size);
+        void scaleRememberedSize(float scale);
 
         void applyJson(matjson::Value const& json);
 
