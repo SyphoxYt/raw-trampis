@@ -30,6 +30,9 @@ $metadata = Read-ReleaseText 'mod.json' | ConvertFrom-Json
 if ($metadata.version -cne $ExpectedVersion) {
     throw "mod.json version is '$($metadata.version)', expected '$ExpectedVersion'."
 }
+if (@($metadata.tags).Count -lt 1 -or @($metadata.tags).Count -gt 4) {
+    throw 'Geode metadata should use one to four focused tags.'
+}
 $numericVersion = $ExpectedVersion.TrimStart('v')
 $projectFile = Read-ReleaseText 'CMakeLists.txt'
 if ($projectFile -notmatch ('(?m)^project\(RawTrampis VERSION\s+' + [regex]::Escape($numericVersion) + '\s+LANGUAGES CXX\)')) {
@@ -57,6 +60,15 @@ if ($changelog -notmatch $changelogPattern) { throw "changelog.md has no $Expect
 if (-not $metadata.description.Contains($ExpectedVersion)) {
     throw "mod.json description does not mention $ExpectedVersion."
 }
+if ($metadata.description.Length -gt 45) {
+    throw 'Geode-facing description must be 45 characters or fewer.'
+}
+if ($metadata.links.homepage -cne 'https://rawtrampis.pages.dev') {
+    throw 'mod.json homepage link does not match the RawTrampis website.'
+}
+if ($metadata.issues.info -notmatch '@tramp1s') {
+    throw 'mod.json must tell users how to report bugs.'
+}
 
 $releaseNotesPath = "release_notes_$ExpectedVersion.md"
 $releaseNotes = Read-ReleaseText $releaseNotesPath
@@ -77,6 +89,18 @@ try {
     }
     if ($packageMetadata.description -cne $metadata.description) {
         throw 'Package description does not match mod.json.'
+    }
+
+    foreach ($notice in @(
+        'resources/rawtrampis.mod/EPL-2.0.txt',
+        'resources/rawtrampis.mod/GPL-3.0.txt',
+        'resources/rawtrampis.mod/LGPL-3.0.txt',
+        'resources/rawtrampis.mod/MIT-SimplePatchLoader.txt',
+        'resources/rawtrampis.mod/Qt-6.8.3-NOTICE.txt'
+    )) {
+        if (-not $archive.GetEntry($notice)) {
+            throw "Package is missing third-party license notice $notice."
+        }
     }
 
     $packageLife = $archive.GetEntry('resources/rawtrampis.mod/RawTrampisLife.zip')

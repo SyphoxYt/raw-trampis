@@ -70,7 +70,7 @@ namespace eclipse::labels {
 
     void LabelSettings::promptSave() const {
         geode::utils::file::FilePickOptions::Filter filter;
-        filter.description = "Eclipse Label (*.ecl)";
+        filter.description = "RawTrampis Label (*.ecl)";
         filter.files.insert("*.ecl");
 
         geode::async::spawn(

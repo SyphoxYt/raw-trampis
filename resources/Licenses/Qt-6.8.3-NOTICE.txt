@@ -1,0 +1,7 @@
+RawTrampis Life includes the following Qt 6.8.3 modules and runtime components:
+Qt Core, Gui, OpenGL, Quick, Quick Controls 2, Quick Layouts, Svg, and the platform/QML plugins deployed by windeployqt6.
+
+Qt is available under multiple licenses. The applicable license can vary by module and component. Review the official Qt 6.8 licensing page for the exact component license and obligations:
+https://doc.qt.io/qt-6.8/licensing.html
+
+The Qt runtime is dynamically linked and distributed as separate DLLs. This package also includes the GNU LGPL version 3 text in LGPL-3.0.txt. Preserve the required notices and make the corresponding source/replacement and relinking rights available when distributing the Qt runtime. This notice does not claim that adding the license text alone satisfies every applicable obligation.

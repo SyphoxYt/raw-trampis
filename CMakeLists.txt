@@ -12,7 +12,7 @@ else()
 endif()
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
-project(RawTrampis VERSION 6.2.1 LANGUAGES CXX)
+project(RawTrampis VERSION 1.0.0 LANGUAGES CXX)
 
 # Sources
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS src/*.cpp)
@@ -108,5 +108,5 @@ add_custom_command(TARGET ${PROJECT_NAME} PRE_LINK
 target_link_libraries(${PROJECT_NAME} third_party)
 
 # Setup Geode
-setup_geode_mod(${PROJECT_NAME} EXTERNALS eclipse.ffmpeg-api:1.2.0 dankmeme.globed2:2.2.2)
+setup_geode_mod(${PROJECT_NAME} EXTERNALS eclipse.ffmpeg-api:1.2.0 dankmeme.globed2:2.2.2 square3ang.cbfextrapolate:2.4.0)
 

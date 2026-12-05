@@ -114,7 +114,10 @@ namespace eclipse::hacks::Global {
             std::string message = "";
             message.reserve(s_attemptCheats.size() * 20);
             for (auto const& [id, active] : s_attemptCheats) {
-                fmt::format_to(std::back_inserter(message), "- {}{}</c>\n", active ? "<cr>" : "<co>", id);
+                auto const displayId = id == "Show Layout" && config::get<bool>("level.shadowmode", false)
+                    ? std::string_view("Shadow Mode")
+                    : id;
+                fmt::format_to(std::back_inserter(message), "- {}{}</c>\n", active ? "<cr>" : "<co>", displayId);
             }
 
             // Remove the last newline
@@ -183,13 +186,14 @@ namespace eclipse::hacks::Global {
     REGISTER_HACK(SafeMode)
 
     class $hack(DisableCheats) {
-        static constexpr std::array<std::string_view, 21> s_boolCheatKeys = {
+        static constexpr std::array<std::string_view, 22> s_boolCheatKeys = {
             "player.autoclick", "player.clicktp", "bypass.instantcomplete",
             "level.allpassable", "player.framestepper", "player.jumphack",
             "level.autopickupcoins", "bypass.swiftclick", "player.noclip",
             "level.forceplatformer", "global.speedhack.toggle", "global.tpsbypass.toggle",
             "level.hitbox_multiplier", "level.layoutmode", "level.legacyreversephysics",
             "player.shipcopter", "player.showtrajectory", "level.randomseed", "global.lockdelta",
+            "level.shadowmode",
             "level.showtriggers", "level.showhitboxes"
         };
 
@@ -393,7 +397,7 @@ namespace eclipse::hacks::Global {
         if (s_attemptCheats.empty() ) {
             popup = FLAlertLayer::create(
                 nullptr,
-                "Safe Mode (Eclipse)",
+                "Safe Mode (RawTrampis)",
                 "<cr>Progress saving is disabled.</c>\n\n"
                 "<cy>Safe Mode is enabled. Progress will NOT be saved for any attempts until you disable Safe Mode.</c>",
                 "OK", nullptr, 400, true, 0, 1
@@ -401,7 +405,7 @@ namespace eclipse::hacks::Global {
         } else {
             popup = FLAlertLayer::create(
                 nullptr,
-                "Safe Mode (Eclipse)",
+                "Safe Mode (RawTrampis)",
                 fmt::format(
                     "<cr>Progress saving is disabled.</c>\n\n"
                     "<cy>Safe Mode is enabled. Progress will NOT be saved for any attempts until you disable Safe Mode.</c>"
@@ -452,7 +456,7 @@ namespace eclipse::hacks::Global {
 
         auto popup = FLAlertLayer::create(
             nullptr,
-            "Auto-Safe Mode (Eclipse)",
+            "Auto-Safe Mode (RawTrampis)",
             fmt::format(
                 "<cr>Progress saving is disabled.</c>\n\n"
                 "<cy>Auto-Safe Mode is active because cheats are enabled.</c>\n"

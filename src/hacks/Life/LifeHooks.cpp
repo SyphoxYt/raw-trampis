@@ -87,18 +87,23 @@ namespace {
 
         if (std::filesystem::exists(resZip, ec)) {
             auto zipSize = std::filesystem::file_size(resZip, ec);
-            auto stampFile = saveLifeDir / ".zip_size";
-            uintmax_t recordedSize = 0;
+            auto stampFile = saveLifeDir / ".zip_stamp";
+            std::string recordedStamp;
             if (std::filesystem::exists(stampFile, ec)) {
                 std::ifstream in(stampFile);
-                in >> recordedSize;
+                in >> recordedStamp;
             }
-            if (!std::filesystem::exists(saveDll, ec) || recordedSize != zipSize) {
+            auto const expectedStamp = std::to_string(zipSize) + ":" + mod->getVersion().toVString();
+            if (ec || zipSize == 0 || !std::filesystem::exists(saveDll, ec) || recordedStamp != expectedStamp) {
+                // This directory only contains the unpacked Qt runtime. Clear it
+                // before extraction so an older DLL cannot survive an update.
+                std::filesystem::remove_all(saveLifeDir, ec);
+                ec.clear();
                 std::filesystem::create_directories(saveLifeDir, ec);
                 auto res = geode::utils::file::Unzip::intoDir(resZip, saveLifeDir, false);
                 if (res) {
                     std::ofstream out(stampFile, std::ios::trunc);
-                    out << zipSize;
+                    out << expectedStamp;
                 } else {
                     geode::log::warn("Failed to extract RawTrampisLife.zip: {}", res.unwrapErr());
                 }

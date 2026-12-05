@@ -8,6 +8,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QMouseEvent>
+#include <QMetaObject>
 #include <QMutex>
 #include <QMutexLocker>
 #include <QOffscreenSurface>
@@ -282,9 +283,18 @@ extern "C" __declspec(dllexport) void life_core_set_open(bool open) {
         if (g_state->rootItem) {
             g_state->rootItem->forceActiveFocus();
         }
-        emit g_state->backend->openRequested();
+        // Call the QML transition directly. This path is also used by host
+        // hotkeys, where relying only on a QML signal connection can leave
+        // the overlay visible but unable to close after focus changes.
+        if (!g_state->rootItem || !QMetaObject::invokeMethod(
+                g_state->rootItem, "openDashboard", Qt::DirectConnection)) {
+            emit g_state->backend->openRequested();
+        }
     } else {
-        emit g_state->backend->closeRequested();
+        if (!g_state->rootItem || !QMetaObject::invokeMethod(
+                g_state->rootItem, "forceCloseDashboard", Qt::DirectConnection)) {
+            emit g_state->backend->closeRequested();
+        }
     }
     g_state->renderDirty = true;
 }
@@ -295,7 +305,12 @@ extern "C" __declspec(dllexport) void life_core_toggle() {
     if (g_state->rootItem) {
         g_state->rootItem->forceActiveFocus();
     }
-    emit g_state->backend->toggleRequested();
+    // Let QML handle an in-flight close animation or minimized panel as well
+    // as the ordinary open/close case, without depending on signal delivery.
+    if (!g_state->rootItem || !QMetaObject::invokeMethod(
+            g_state->rootItem, "toggleFromShortcut", Qt::DirectConnection)) {
+        emit g_state->backend->toggleRequested();
+    }
     g_state->renderDirty = true;
 }
 
@@ -423,9 +438,17 @@ extern "C" __declspec(dllexport) void life_core_send_key(int qtKey, bool down, i
     ev.setAccepted(false);
     QCoreApplication::sendEvent(g_state->quickWindow.get(), &ev);
     if (down && g_state->backend && g_state->backend->panelVisible()) {
-        bool escape = qtKey == Qt::Key_Escape && !ev.isAccepted();
+        bool escape = qtKey == Qt::Key_Escape;
         bool closeKey = qtKey == Qt::Key_X && !life_core_is_text_input_focused();
-        if (escape || closeKey) emit g_state->backend->closeRequested();
+        if (escape || closeKey) {
+            // Run the same no-argument hard-close path regardless of which QML
+            // item had focus; synthetic Qt key events are not reliably routed
+            // through every focus scope in the embedded render window.
+            if (!g_state->rootItem || !QMetaObject::invokeMethod(
+                    g_state->rootItem, "forceCloseDashboard", Qt::DirectConnection)) {
+                emit g_state->backend->closeRequested();
+            }
+        }
     }
     g_state->renderDirty = true;
 }

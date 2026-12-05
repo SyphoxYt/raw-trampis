@@ -12,7 +12,7 @@ Item {
     Keys.onPressed: function(ev) {
         if ((ev.key === Qt.Key_Escape || ev.key === Qt.Key_X) && LifeBackend.panelVisible) {
             if (badgeModal.isOpen) badgeModal.close()
-            else root.closeDashboard()
+            else root.closeDashboard(true)
             ev.accepted = true
         }
     }
@@ -87,7 +87,19 @@ Item {
         }
     }
 
-    function closeDashboard() {
+    function closeDashboard(forceNow) {
+        if (forceNow) {
+            persistGeometryTimer.stop()
+            persistPanelGeometry()
+            closeFinishTimer.stop()
+            panelAnim.stop()
+            if (badgeModal.isOpen) badgeModal.close()
+            panelProgress = 0.0
+            isClosing = false
+            isMinimized = false
+            LifeBackend.notifyPanelHidden()
+            return
+        }
         if (isClosing) return
         persistGeometryTimer.stop()
         persistPanelGeometry()
@@ -105,6 +117,12 @@ Item {
         }
     }
 
+    // Native key and host callbacks use a no-argument entry point so they
+    // cannot accidentally invoke the animated close path with an undefined flag.
+    function forceCloseDashboard() {
+        closeDashboard(true)
+    }
+
     function toggleFromShortcut() {
         if (isClosing) {
             closeFinishTimer.stop()
@@ -114,10 +132,10 @@ Item {
         } else if (!LifeBackend.panelVisible) {
             LifeBackend.setPanelVisibleState(true)
             openDashboard()
-        } else if (isMinimized) {
-            isMinimized = false
         } else {
-            closeDashboard()
+            // The Life hotkey is a true toggle: pressing it again always closes,
+            // including while the dashboard is minimized.
+            forceCloseDashboard()
         }
     }
 
@@ -165,7 +183,7 @@ Item {
         enabled: LifeBackend.panelVisible
         onActivated: {
             if (badgeModal.isOpen) badgeModal.close()
-            else root.closeDashboard()
+            else root.closeDashboard(true)
         }
     }
 
@@ -221,7 +239,7 @@ Item {
             LiquidButton {
                 compact: true
                 iconName: "close"
-                onClicked: root.closeDashboard()
+                onClicked: root.closeDashboard(true)
             }
         }
     }
@@ -431,9 +449,10 @@ Item {
                                         compact: true
                                         width: 30
                                         height: 26
+                                        z: 5
                                         iconName: "close"
                                         accent: LiquidTheme.accentCoral
-                                        onClicked: root.closeDashboard()
+                                        onClicked: root.closeDashboard(true)
                                     }
                                 }
                             }

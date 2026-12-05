@@ -20,6 +20,7 @@ namespace eclipse::updater {
             std::string downloadUrl;
             std::string currentVer;
             std::string latestVer;
+            bool productionMigration = false;
         };
         std::optional<PendingUpdate> s_pendingUpdate;
 
@@ -158,8 +159,15 @@ namespace eclipse::updater {
                 if (remoteVerRes.isErr()) return;
                 auto remoteVer = remoteVerRes.unwrap();
                 auto currentVer = Mod::get()->getVersion();
+                auto remoteText = remoteVer.toVString();
+                auto currentText = currentVer.toVString();
+                bool const productionMigration = remoteText.starts_with("v1.") && currentText.starts_with("v6.");
 
-                if (remoteVer <= currentVer) return;
+                // Production v1.x intentionally restarts the public version line after
+                // the v6.x development builds. Allow that one explicit transition through
+                // our updater, and ignore leftover v6.x releases once production is installed.
+                if (remoteVer <= currentVer && !productionMigration) return;
+                if (currentText.starts_with("v1.") && remoteText.starts_with("v6.")) return;
 
                 std::string downloadUrl;
                 if (auto assetsRes = json["assets"].asArray(); assetsRes.isOk()) {
@@ -180,8 +188,9 @@ namespace eclipse::updater {
 
                 s_pendingUpdate = PendingUpdate{
                     std::move(downloadUrl),
-                    currentVer.toVString(),
-                    remoteVer.toVString()
+                    std::move(currentText),
+                    std::move(remoteText),
+                    productionMigration
                 };
                 geode::Loader::get()->queueInMainThread([] {
                     tryShowPendingUpdate();
@@ -199,14 +208,22 @@ namespace eclipse::updater {
             auto info = std::move(*s_pendingUpdate);
             s_pendingUpdate.reset();
 
-            auto message = fmt::format(
-                "A new version of <cl>RawTrampis</c> is available!\n\n"
-                "Installed: <cy>{}</c>\n"
-                "Latest: <cg>{}</c>\n\n"
-                "Download and install now?",
-                info.currentVer,
-                info.latestVer
-            );
+            auto message = info.productionMigration
+                ? fmt::format(
+                    "The <cl>RawTrampis {} production release</c> is available.\n\n"
+                    "It replaces the earlier development build <cy>{}</c>.\n\n"
+                    "Download and install now?",
+                    info.latestVer,
+                    info.currentVer
+                )
+                : fmt::format(
+                    "A new version of <cl>RawTrampis</c> is available!\n\n"
+                    "Installed: <cy>{}</c>\n"
+                    "Latest: <cg>{}</c>\n\n"
+                    "Download and install now?",
+                    info.currentVer,
+                    info.latestVer
+                );
 
             geode::createQuickPopup(
                 "New Version Available",

@@ -4,6 +4,7 @@
 #include <modules/hack/hack.hpp>
 
 #include <Geode/modify/GJBaseGameLayer.hpp>
+#include <Geode/modify/CCParticleSystemQuad.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/PlayerObject.hpp>
 #include <unordered_map>
@@ -11,6 +12,14 @@
 namespace eclipse::hacks::Level {
     namespace {
         std::unordered_map<cocos2d::CCParticleSystemQuad*, bool> s_originalParticleVisibility;
+
+        bool hideEveryParticleCategory() {
+            return config::get<bool>("level.noparticles", false) &&
+                config::get<bool>("level.noparticles.nomiscparticles", false) &&
+                config::get<bool>("level.noparticles.nocustomparticles", false) &&
+                config::get<bool>("level.noparticles.noportalparticles", false) &&
+                config::get<bool>("level.noparticles.noplayerbursts", false);
+        }
 
         void applyParticleVisibility(cocos2d::CCParticleSystemQuad* particle, bool active, bool hide) {
             if (!particle) return;
@@ -73,9 +82,21 @@ namespace eclipse::hacks::Level {
 
             config::setIfEmpty("level.noparticles", false);
             config::setIfEmpty("level.noparticles.nomiscparticles", true);
-            config::setIfEmpty("level.noparticles.nocustomparticles", false);
-            config::setIfEmpty("level.noparticles.noportalparticles", false);
-            config::setIfEmpty("level.noparticles.noplayerbursts", false);
+            config::setIfEmpty("level.noparticles.nocustomparticles", true);
+            config::setIfEmpty("level.noparticles.noportalparticles", true);
+            config::setIfEmpty("level.noparticles.noplayerbursts", true);
+
+            // Older releases defaulted these categories off, which made the
+            // master No Particles switch leave visible effects behind. Migrate
+            // that old default once; players can then customize categories.
+            if (!config::get<bool>("level.noparticles.categoryDefaults.v622", false)) {
+                config::set("level.noparticles.nomiscparticles", true);
+                config::set("level.noparticles.nocustomparticles", true);
+                config::set("level.noparticles.noportalparticles", true);
+                config::set("level.noparticles.noplayerbursts", true);
+                config::set("level.noparticles.categoryDefaults.v622", true);
+                config::save();
+            }
 
             tab->addToggle("level.noparticles")->handleKeybinds()->setDescription()
                ->callback(onHideParticles)
@@ -95,6 +116,16 @@ namespace eclipse::hacks::Level {
     };
 
     REGISTER_HACK(NoParticles)
+
+    // Keep a final render guard for particle systems that aren't stored in the
+    // game's misc/custom arrays (including effects spawned by other hooks).
+    // When all categories are selected, nothing particle-based is drawn.
+    class $modify(NoParticlesRenderHook, cocos2d::CCParticleSystemQuad) {
+        void draw() {
+            if (hideEveryParticleCategory()) return;
+            CCParticleSystemQuad::draw();
+        }
+    };
 
     class $modify(NoParticlesLevelResetHook, PlayLayer) {
         bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {

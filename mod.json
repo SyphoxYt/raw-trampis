@@ -6,11 +6,12 @@
     "android": "2.2081",
     "ios": "2.2081"
   },
-  "version": "v6.2.1",
+  "version": "v1.0.0",
   "id": "rawtrampis.mod",
   "name": "RawTrampis",
   "links": {
-    "source": "https://github.com/SyphoxYt/raw-trampis"
+    "source": "https://github.com/SyphoxYt/raw-trampis",
+    "homepage": "https://rawtrampis.pages.dev"
   },
   "api": {
     "include": [
@@ -21,13 +22,16 @@
     "cheat",
     "gameplay",
     "utility",
-    "customization",
-    "interface"
+    "customization"
   ],
   "developers": [
     "Trampis"
   ],
-  "description": "RawTrampis Pro v6.2.1 fixes ImGui tab scrolling across keybind changes, menu transitions, and Auto Sort, with direct wheel routing to the hovered tab. Also includes first-boot sorting, responsive scaling, gameplay, creator, replay, stretched-resolution, and Qt 6.8.3 QML Life features.",
+  "description": "RawTrampis v1.0.0 gameplay and creator tools.",
+  "issues": {
+    "info": "For bug reports, message @tramp1s on Discord.",
+    "url": "https://github.com/SyphoxYt/raw-trampis/issues"
+  },
   "early-load": true,
   "resources": {
     "files": [

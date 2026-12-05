@@ -126,6 +126,7 @@ namespace eclipse::hacks::Player {
             config::setIfEmpty("player.noclip.color", gui::Colors::RED);
             config::setIfEmpty("player.noclip.acclimit", 95.f);
             config::setIfEmpty("player.noclip.deathlimit", 2);
+            config::setIfEmpty("player.noclip.progress-enable", 5.f);
 
             tab->addToggle("player.noclip")
                ->setDescription()
@@ -133,6 +134,7 @@ namespace eclipse::hacks::Player {
                ->addOptions([](auto options) {
                    options->addToggle("player.noclip.p1");
                    options->addToggle("player.noclip.p2");
+                   options->addFloatToggle("player.noclip.progress-enable", 0.f, 100.f, "%.0f%%")->setDescription();
                    options->addFloatToggle("player.noclip.acclimit", 0.01f, 100.f, "%.2f")->handleKeybinds();
                    options->addIntToggle("player.noclip.deathlimit", 1, 100)->handleKeybinds();
                    options->addToggle("player.noclip.tint");
@@ -157,6 +159,7 @@ namespace eclipse::hacks::Player {
             bool m_wouldDie = false;
             bool m_wouldDieFrame = false;
             bool m_deadLastFrame = false;
+            bool m_progressNoclipActivated = false;
             float m_tintTimer = 0.f;
             float m_tintOpacity = 0.f;
             size_t m_deadFrames = 0;
@@ -168,6 +171,19 @@ namespace eclipse::hacks::Player {
         void destroyPlayer(PlayerObject* player, GameObject* object) override {
             if (object == m_anticheatSpike)
                 return PlayLayer::destroyPlayer(player, object);
+
+            auto fields = m_fields.self();
+            bool noclipActive = config::get<bool>("player.noclip", false);
+            if (!noclipActive) return PlayLayer::destroyPlayer(player, object);
+
+            // This optional gate makes Noclip start only after the selected
+            // progress point. Keep it active for the rest of this attempt;
+            // resetLevel clears it so every new attempt starts fresh.
+            if (config::get<bool>("player.noclip.progress-enable.toggle", false)) {
+                auto threshold = std::clamp(config::get<double>("player.noclip.progress-enable", 5.0), 0.0, 100.0);
+                if (getCurrentPercent() >= threshold) fields->m_progressNoclipActivated = true;
+                if (!fields->m_progressNoclipActivated) return PlayLayer::destroyPlayer(player, object);
+            }
 
             if (config::get<bool>("player.noclip.acclimit.toggle", false)) {
                 auto acc = config::getTemp<double>("noclipAccuracy", 100.0);
@@ -182,8 +198,6 @@ namespace eclipse::hacks::Player {
                     return PlayLayer::destroyPlayer(player, object);
             }
 
-            auto fields = m_fields.self();
-
             if (!fields->m_noclipTint && config::get<bool>("player.noclip.tint", false)) {
                 auto color = config::get<gui::Color>("player.noclip.color", gui::Colors::RED).toCCColor3B();
                 fields->m_noclipTint = cocos2d::CCLayerColor::create(
@@ -197,9 +211,6 @@ namespace eclipse::hacks::Player {
                     m_uiLayer->addChild(fields->m_noclipTint);
                 }
             }
-
-            bool noclipActive = config::get<bool>("player.noclip", false);
-            if (!noclipActive) return PlayLayer::destroyPlayer(player, object);
 
             bool player1 = config::get<bool>("player.noclip.p1", true) && player == m_player1;
             bool player2 = config::get<bool>("player.noclip.p2", true) && player == m_player2;
@@ -265,6 +276,7 @@ namespace eclipse::hacks::Player {
             fields->m_wouldDieFrame = false;
             fields->m_deadLastFrame = false;
             fields->m_deadFrames = 0;
+            fields->m_progressNoclipActivated = false;
             fields->m_deathIntervals.clear();
             if (fields->m_noclipTint != nullptr) {
                 fields->m_noclipTint->setOpacity(0);
@@ -334,9 +346,6 @@ namespace eclipse::hacks::Player {
             std::vector<NoclipDeathInterval> m_deathIntervals;
             cocos2d::CCLabelBMFont* m_deathsLabel = nullptr;
             CCMenuItemSpriteExtra* m_noclipBtn = nullptr;
-            bool m_hasSavedOrig = false;
-            float m_origBottomY = 0.f;
-            float m_origStep = 24.f;
             float m_origScale = 0.75f;
         };
 
@@ -349,64 +358,48 @@ namespace eclipse::hacks::Player {
             auto fields = m_fields.self();
             bool isPlatformer = m_playLayer->m_level && m_playLayer->m_level->isPlatformer();
 
-            auto* attemptsLabel = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(m_mainLayer->getChildByID("attempts-label"));
             auto* jumpsLabel = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(m_mainLayer->getChildByID("jumps-label"));
             auto* timeLabel = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(m_mainLayer->getChildByID("time-label"));
-            auto* pointsLabel = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(m_mainLayer->getChildByID("points-label"));
 
-            if (!attemptsLabel || !jumpsLabel || !timeLabel || (isPlatformer && !pointsLabel)) {
+            if (!jumpsLabel || !timeLabel) {
                 for (auto* child : geode::cocos::CCArrayExt<cocos2d::CCNode*>(m_mainLayer->getChildren())) {
                     auto* lbl = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(child);
                     if (!lbl) continue;
                     std::string_view str = lbl->getString();
-                    if (!attemptsLabel && str.starts_with("Attempts:")) attemptsLabel = lbl;
-                    else if (!jumpsLabel && str.starts_with("Jumps:")) jumpsLabel = lbl;
+                    if (!jumpsLabel && str.starts_with("Jumps:")) jumpsLabel = lbl;
                     else if (!timeLabel && str.starts_with("Time:")) timeLabel = lbl;
-                    else if (!pointsLabel && str.starts_with("Points:")) pointsLabel = lbl;
                 }
             }
 
             auto winSize = cocos2d::CCDirector::get()->getWinSize();
             float centerX = timeLabel ? timeLabel->getPositionX() : winSize.width / 2.f;
-
-            if (!fields->m_hasSavedOrig) {
-                fields->m_origScale = timeLabel ? timeLabel->getScale() : (attemptsLabel ? attemptsLabel->getScale() : 0.75f);
-                fields->m_origStep = (jumpsLabel && timeLabel)
-                    ? std::max(20.f, std::abs(jumpsLabel->getPositionY() - timeLabel->getPositionY()))
-                    : 24.f;
-                fields->m_origBottomY = attemptsLabel
-                    ? attemptsLabel->getPositionY()
-                    : (winSize.height / 2.f + 30.f);
-                fields->m_hasSavedOrig = true;
-            }
-
-            std::vector<cocos2d::CCLabelBMFont*> existingLabels;
-            if (attemptsLabel) existingLabels.push_back(attemptsLabel);
-            if (jumpsLabel) existingLabels.push_back(jumpsLabel);
-            if (timeLabel) existingLabels.push_back(timeLabel);
-            if (isPlatformer && pointsLabel) existingLabels.push_back(pointsLabel);
-
-            float targetScale = isPlatformer ? fields->m_origScale * 0.88f : fields->m_origScale * 0.84f;
-            float lineStep = isPlatformer ? std::max(18.f, fields->m_origStep * 0.86f) : std::max(18.f, fields->m_origStep * 0.84f);
-            float topY = fields->m_origBottomY + 12.f;
-
-            int lineIdx = 0;
-            for (auto* lbl : existingLabels) {
-                lbl->stopAllActions();
-                lbl->setOpacity(255);
-                lbl->setScale(targetScale);
-                lbl->setPosition({centerX, topY - lineStep * lineIdx++});
-            }
+            // Use the live Geometry Dash label scale and row spacing. This keeps the
+            // extra stats aligned with the game's own end-screen sizing options.
+            float targetScale = timeLabel ? timeLabel->getScale() : fields->m_origScale;
+            float lineStep = (jumpsLabel && timeLabel)
+                ? std::max(12.f, std::abs(jumpsLabel->getPositionY() - timeLabel->getPositionY()))
+                : std::max(16.f, 24.f * targetScale);
+            float nextY = timeLabel ? timeLabel->getPositionY() - lineStep : winSize.height / 2.f + 6.f;
 
             if (fields->m_deathsLabel) {
+                fields->m_deathsLabel->stopAllActions();
+                fields->m_deathsLabel->setOpacity(255);
                 fields->m_deathsLabel->setScale(targetScale);
-                fields->m_deathsLabel->setPosition({centerX, topY - lineStep * lineIdx++});
+                fields->m_deathsLabel->setPosition({centerX, nextY});
+                nextY -= lineStep;
             }
 
             if (fields->m_noclipBtn) {
+                fields->m_noclipBtn->stopAllActions();
                 fields->m_noclipBtn->setScale(targetScale);
                 fields->m_noclipBtn->m_baseScale = targetScale;
-                fields->m_noclipBtn->setPosition({centerX, topY - lineStep * lineIdx++});
+                fields->m_noclipBtn->setPosition({centerX, nextY});
+                auto pulse = cocos2d::CCSequence::create(
+                    cocos2d::CCScaleTo::create(0.65f, targetScale * 1.07f),
+                    cocos2d::CCScaleTo::create(0.65f, targetScale),
+                    nullptr
+                );
+                fields->m_noclipBtn->runAction(cocos2d::CCRepeatForever::create(pulse));
             }
         }
 

@@ -70,7 +70,16 @@ if ($LASTEXITCODE -ne 0) { throw "Geode package creation failed with exit code $
 if (-not (Test-Path $package)) { throw "Build completed but the .geode package was not found" }
 Write-Host "Built RawTrampis: $package"
 $releasePackage = Join-Path $project "rawtrampis.mod.geode"
-Copy-Item -LiteralPath $package -Destination $releasePackage -Force
+$releaseTemp = "$releasePackage.tmp"
+if (Test-Path -LiteralPath $releaseTemp) { Remove-Item -LiteralPath $releaseTemp -Force }
+[System.IO.File]::Copy($package, $releaseTemp, $true)
+$builtHash = (Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash
+$releaseHash = (Get-FileHash -LiteralPath $releaseTemp -Algorithm SHA256).Hash
+if ($builtHash -cne $releaseHash) {
+    Remove-Item -LiteralPath $releaseTemp -Force
+    throw "Release package copy failed integrity check: $releaseTemp does not match $package"
+}
+Move-Item -LiteralPath $releaseTemp -Destination $releasePackage -Force
 Write-Host "Updated release package: $releasePackage"
 
 

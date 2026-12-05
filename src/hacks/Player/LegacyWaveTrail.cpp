@@ -1,4 +1,5 @@
-// Integrated port of the Wave Trail Draw Fix geometry by NyteLyte.
+// Modified derivative of Wave Trail Draw Fix by NyteLyte; GPL-3.0 applies to this derived code.
+// RawTrampis modifications are maintained by Trampis, 2026.
 // Original project: https://github.com/nytelytee/geode-wave-trail-draw-fix
 // Kept inside RawTrampis so Legacy Wave Trail has no separate-mod dependency.
 

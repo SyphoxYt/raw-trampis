@@ -5,6 +5,7 @@
 #include <modules/gui/components/base-component.hpp>
 #include <modules/gui/imgui/imgui.hpp>
 #include <modules/gui/theming/manager.hpp>
+#include <Geode/loader/Mod.hpp>
 
 namespace eclipse::gui::imgui {
 
@@ -28,12 +29,14 @@ namespace eclipse::gui::imgui {
         // Load saved window states
         {
             auto windowStates = config::get("windows", std::vector<matjson::Value>());
-            // Versioned one-time layout migration: first launch after this
-            // update uses the exact same placement algorithm as Auto Sort,
-            // even when an older release left apparently-valid positions.
-            // Every release gets a fresh first-launch layout migration so new
-            // tabs and corrected size measurements are included automatically.
-            m_needsInitialStack = !config::get<bool>("menu.initialAutoSort.v620", false);
+            // Re-sort once for each installed mod version. This makes an update
+            // pick up new panels and changed sizes using the same routine as the
+            // user's Auto Sort button, while preserving manual moves afterward.
+            auto const installedVersion = geode::Mod::get()->getVersion().toVString();
+            constexpr std::string_view layoutRevision = "rawtrampis-v1-layout-2";
+            m_needsInitialStack =
+                config::get<std::string>("menu.lastAutoSortedVersion", "") != installedVersion ||
+                config::get<std::string>("menu.lastAutoSortedLayoutRevision", "") != layoutRevision;
             for (auto &windowState: windowStates) {
                 auto title = windowState["title"].as<std::string>().unwrapOrDefault();
                 auto window = std::ranges::find_if(m_windows, [&title](Window const& w) {
@@ -117,14 +120,9 @@ namespace eclipse::gui::imgui {
                     }
                     if (screenSize.x > 0.f && screenSize.y > 0.f &&
                         (hasCorruptedPosition || hasOverlappingWindows || m_needsInitialStack)) {
-                        bool const completedInitialSort = m_needsInitialStack;
                         // Call the exact same operation as the Auto Sort Tabs
                         // button so first launch cannot drift from its layout.
                         resetWindowPositions();
-                        if (completedInitialSort) {
-                            config::set("menu.initialAutoSort.v620", true);
-                            config::save();
-                        }
                     }
                 }
                 m_preloadStep = 1;
@@ -202,8 +200,7 @@ namespace eclipse::gui::imgui {
             // Fallback for a display size that was unavailable during the
             // hidden measurement pass. Still share the button's exact path.
             if (resetWindowPositions()) {
-                config::set("menu.initialAutoSort.v620", true);
-                config::save();
+                // resetWindowPositions persists the current version marker.
             }
         }
 
@@ -438,6 +435,8 @@ namespace eclipse::gui::imgui {
         windowStates.reserve(m_windows.size());
         for (auto& window : m_windows) windowStates.push_back(window);
         config::set("windows", std::move(windowStates));
+        config::set("menu.lastAutoSortedVersion", geode::Mod::get()->getVersion().toVString());
+        config::set("menu.lastAutoSortedLayoutRevision", "rawtrampis-v1-layout-2");
         config::save();
         m_needsInitialStack = false;
         return true;
