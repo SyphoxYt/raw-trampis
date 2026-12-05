@@ -1,4 +1,3 @@
-# Support us on [Ko-Fi](https://ko-fi.com/eclipsemenu)!
-You can <cg>support us</c> for our hard-work developing **Eclipse Menu**, and add **more features** that will benefit those using the mod!
+# RawTrampis support
 
-__**Join our Discord Server after supporting us to receive a role to show your contribution!**__
+For bug reports, message **@tramp1s** on Discord. Project website: [rawtrampis.pages.dev](https://rawtrampis.pages.dev).

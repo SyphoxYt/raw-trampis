@@ -1,6 +1,30 @@
-build/
-build-life/
-resources/life/
-.cache/
-.vs/
+# Local build output and generated packages
+/build*/
+/cmake-build*/
+/out/
+/.cache/
+/.vs/
+/resources/life/
+*.geode
+*.dll
+*.pdb
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
 CMakeUserPresets.json
+
+# Developer-only build/release helpers (kept in the local working copy)
+/build.ps1
+/build_life.ps1
+/publish_release.bat
+/validate_release.ps1
+
+# Local archives, backups, and historical per-release notes
+*.backup
+*.rar
+/release_notes_v*.md
+/release_notes.tmp
+/release_tags.tmp
+/.local-test-backups/
+/RAWTRAMPIS_FULL_export.md

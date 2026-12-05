@@ -1,4 +1,4 @@
-# RawTrampis Pro v1.0.0
+# RawTrampis v1.0.0
 
 RawTrampis is a Geometry Dash mod that brings gameplay and practice tools, level and creator utilities, replay recording, interface customization, and the RAWTRAMPIS LIFE activity dashboard into one menu. It supports Geometry Dash 2.2081 with Geode 5.11.2.
 
@@ -22,7 +22,7 @@ Press **Tab** to open the menu. Search for a feature by name or use **Auto Sort 
 
 Open RAWTRAMPIS LIFE with **Ctrl+N** by default. Its close button, **X**, **Escape**, or **Ctrl+N** closes the dashboard. The Life shortcut can be changed in Keybinds.
 
-Noclip’s **Enable Noclip at Progress** option is off by default. Turn it on and set a percentage to keep normal collisions until that progress point on each attempt. Shadow Mode is a separate Level feature; it hides decoration, colors objects and their glow fully black, and changes the background and ground to gray.
+Noclip’s **Enable Noclip at Progress** option is off by default. Turn it on and set a percentage to keep normal collisions until that progress point on each attempt. Shadow Mode is a separate Level feature for reducing level decoration and simplifying the visual presentation.
 
 For Auto Deafen, set the deafen percentage and chord in its settings. Settings import and export are in the RawTrampis tab.
 
@@ -35,6 +35,10 @@ For Auto Deafen, set the deafen percentage and chord in its settings. Settings i
 
 ## Credits and notices
 
-RawTrampis includes code under the Eclipse Public License 2.0, modified legacy wave-trail code under GPL-3.0, and blur code under MIT. Qt 6.8.3 licensing details and third-party notices are included in `resources/Licenses/`. Preserve the source and relinking/replacement rights required by the applicable Qt license when redistributing RAWTRAMPIS LIFE. Source attributions are kept alongside the related implementation.
+RawTrampis contains code derived from [Eclipse Menu by the Eclipse Team](https://github.com/EclipseMenu/EclipseMenu), under the Eclipse Public License 2.0. It also includes modified legacy wave-trail code derived from [Wave Trail Draw Fix by NyteLyte](https://github.com/nytelytee/geode-wave-trail-draw-fix), under GPL-3.0, and SimplePatchLoader code by ConfiG under MIT. Their license texts and Qt 6.8.3 notices are included in `resources/Licenses/`. RawTrampis adds its own gameplay and creator modules, integrations, interface options, and RAWTRAMPIS LIFE dashboard; it is a modified project, not an unmodified repack. Each component remains under its applicable license, with source notices retained alongside the implementation.
 
 See [changelog.md](changelog.md) for the v1 release changes.
+
+## Development disclosure
+
+AI tools were used only to assist productivity during development.

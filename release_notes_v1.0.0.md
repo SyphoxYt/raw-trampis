@@ -1,4 +1,4 @@
-# RawTrampis Pro v1.0.0
+# RawTrampis v1.0.0
 
 ## Gameplay and end-screen polish
 - Keep Deaths and Noclip accuracy below the Geometry Dash Time row, scaled to the game's UI.
